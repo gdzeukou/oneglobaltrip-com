@@ -7,6 +7,8 @@ import { clearTrip, loadTrip, removeFromTrip, type TripItem } from '@/data/trave
 
 import { SavedTravelEvents } from '@/pages/discover/TravelDiscover';
 
+import { MyTravelTripPlans } from '@/pages/discover/TravelTripPlans';
+
 export default function MyTrip() {
   const [trip, setTrip] = useState<TripItem[]>([]);
   useEffect(() => { setTrip(loadTrip()); }, []);
@@ -26,6 +28,7 @@ export default function MyTrip() {
         </div>
       </section>
 
+      <MyTravelTripPlans />
       <SavedTravelEvents />
 
       <section className="ogt-section">

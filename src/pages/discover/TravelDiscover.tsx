@@ -9,6 +9,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 
+import { TravelTripPlans } from './TravelTripPlans';
+
 const categories = ['Cinema', 'Nightlife', 'Music', 'Culture', 'Other'];
 const localToday = () => new Date().toLocaleDateString('sv-SE');
 const eventDate = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString(undefined, {
@@ -139,6 +141,7 @@ function MatchChat({ city, userId, person }: { city: string; userId: string; per
         <Button type="submit" disabled={send.isPending || !draft.trim()}>Send</Button>
       </form>
       {send.isError && <p role="alert">Message could not be sent.</p>}
+      <TravelTripPlans userId={userId} match={{ city, peerId: person.user_id }} />
     </div>
   );
 }
