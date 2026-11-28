@@ -9,6 +9,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 
+import { Textarea } from '@/components/ui/textarea';
+import { rememberAfterAuth } from '@/utils/afterAuth';
+import { SocialOnboarding, intentions, prompts, type Answers, type ProfileSubmission } from './SocialOnboarding';
 import { TravelTripPlans } from './TravelTripPlans';
 
 const categories = ['Cinema', 'Nightlife', 'Music', 'Culture', 'Other'];
@@ -25,6 +28,11 @@ type Plan = { event_id: string; status: 'interested' | 'going'; share_presence: 
 type Person = {
   user_id: string; display_name: string; avatar_url: string | null; bio: string | null;
   interests: string[] | null; shared_event: string | null; matched: boolean; swiped: boolean;
+  prompt_key: keyof typeof prompts;
+  prompt_answer: string;
+  incoming_like: boolean;
+  incoming_opener: string | null;
+  incoming_prompt: keyof typeof prompts | null;
 };
 
 function useEventPlans(userId?: string) {
@@ -147,7 +155,7 @@ function MatchChat({ city, userId, person }: { city: string; userId: string; per
 }
 
 export default function TravelDiscover() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const client = useQueryClient();
   const location = useLocation();
   const [params, setParams] = useSearchParams();
@@ -157,6 +165,10 @@ export default function TravelDiscover() {
   const start = params.get('start') || today;
   const end = params.get('end') || '';
   const [category, setCategory] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [mode, setMode] = useState('');
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [reaction, setReaction] = useState<{ person: Person; text: string } | null>(null);
   const [prompt, setPrompt] = useState<{ event: TravelEvent; stage: 'share' | 'meet' } | null>(null);
   const [meet, setMeet] = useState(false);
   const [contextEvent, setContextEvent] = useState<string | null>(null);
@@ -166,13 +178,49 @@ export default function TravelDiscover() {
   const pointer = useRef<number | null>(null);
   const plans = useEventPlans(user?.id);
 
+  const socialProfile = useQuery({
+    queryKey: ['travel-social-profile', user?.id],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const [answers, identity] = await Promise.all([
+        supabase.from('travel_social_profiles').select('intentions,interests,prompt_key,prompt_answer').eq('user_id', user!.id).maybeSingle(),
+        supabase.from('user_profiles_public').select('display_name,home_city,is_discoverable').eq('user_id', user!.id).maybeSingle(),
+      ]);
+      if (answers.error) throw answers.error;
+      if (identity.error) throw identity.error;
+      return { answers: answers.data as Answers | null, identity: identity.data };
+    },
+  });
+  const answers = socialProfile.data?.answers;
+  const ready = Boolean(answers && socialProfile.data?.identity?.is_discoverable);
+  const intention = answers?.intentions.includes(mode) ? mode : answers?.intentions[0] ?? '';
+  const saveProfile = useMutation({
+    mutationFn: async (values: ProfileSubmission) => {
+      const { error } = await supabase.rpc('save_travel_social_profile', {
+        p_name: values.name, p_home_city: values.city, p_intentions: values.intentions,
+        p_interests: values.interests, p_prompt_key: values.prompt_key, p_answer: values.prompt_answer,
+        p_adult: values.adult,
+      });
+      if (error) throw error;
+    },
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: ['travel-social-profile', user?.id] }),
+        client.invalidateQueries({ queryKey: ['public-profile', user?.id] }),
+        client.invalidateQueries({ queryKey: ['travel-people', user?.id] }),
+      ]);
+      setEditingProfile(false);
+    },
+  });
+
   const events = useQuery({
-    queryKey: ['travel-events', cityKey, start, end, category],
+    queryKey: ['travel-events', cityKey, start, end, category, keyword],
     queryFn: async () => {
       const escapedCity = city.replace(/[\\%_]/g, '\\$&');
       let request = supabase.from('travel_events').select('*').ilike('city', escapedCity)
         .gte('event_date', start).order('event_date').order('local_time').limit(60);
       if (end) request = request.lte('event_date', end);
+      if (keyword.trim()) request = request.ilike('title', '%' + keyword.trim().replace(/[\\%_]/g, (character) => '\\' + character) + '%');
       if (category) request = request.eq('category', category);
       const { data, error } = await request;
       if (error) throw error;
@@ -192,11 +240,11 @@ export default function TravelDiscover() {
   });
 
   const people = useQuery({
-    queryKey: ['travel-people', user?.id, cityKey, contextEvent],
+    queryKey: ['travel-people', user?.id, cityKey, contextEvent, intention],
     refetchInterval: 15000,
-    enabled: Boolean(user && meet && preference.data),
+    enabled: Boolean(user && ready && meet && preference.data && intention),
     queryFn: async () => {
-      const { data, error } = await supabase.rpc('travel_people', { p_city: cityKey, p_event_id: contextEvent });
+      const { data, error } = await supabase.rpc('travel_social_people', { p_city: cityKey, p_event_id: contextEvent, p_intention: intention });
       if (error) throw error;
       return data as Person[];
     },
@@ -212,7 +260,7 @@ export default function TravelDiscover() {
     onSuccess: (_, { event, status }) => {
       void client.invalidateQueries({ queryKey: ['travel-event-plans', user?.id] });
       void client.invalidateQueries({ queryKey: ['travel-people', user?.id] });
-      if (status === 'going') setPrompt({ event, stage: 'meet' });
+      if (status === 'going') setPrompt(ready ? { event, stage: 'meet' } : null);
     },
   });
 
@@ -235,13 +283,16 @@ export default function TravelDiscover() {
   });
 
   const swipe = useMutation({
-    mutationFn: async ({ who, liked }: { who: Person; liked: boolean }) => {
+    mutationFn: async ({ who, liked, opener, promptKey }: { who: Person; liked: boolean; opener?: string; promptKey?: keyof typeof prompts }) => {
       const { error } = await supabase.from('travel_swipes').upsert({
-        user_id: user!.id, city: cityKey, target_id: who.user_id, liked,
+        user_id: user!.id, city: cityKey, target_id: who.user_id, liked, opener: opener || null, reacted_prompt: promptKey || null, social_intention: intention,
       });
       if (error) throw error;
     },
-    onSuccess: () => client.invalidateQueries({ queryKey: ['travel-people', user?.id, cityKey] }),
+    onSuccess: () => {
+      setReaction(null);
+      return client.invalidateQueries({ queryKey: ['travel-people', user?.id, cityKey] });
+    },
   });
 
   const search = (event: FormEvent<HTMLFormElement>) => {
@@ -257,6 +308,7 @@ export default function TravelDiscover() {
     setChatPeer(null);
     setInterest('');
     setContextEvent(null);
+    setReaction(null);
     setParams(next);
   };
 
@@ -264,14 +316,21 @@ export default function TravelDiscover() {
   const candidate = people.data?.find((person) => !person.swiped && (!interest || person.interests?.includes(interest)));
   const matches = people.data?.filter((person) => person.matched) ?? [];
   const chatPerson = matches.find((person) => person.user_id === chatPeer);
-  const signIn = <Link className="ogt-link" to="/auth" state={{ from: { pathname: location.pathname + location.search } }}>Sign in to save or meet people</Link>;
+  const authReturn = location.pathname + location.search;
+  const signIn = <Link className="ogt-link" to="/auth" state={{ from: { pathname: authReturn } }} onClick={() => rememberAfterAuth(authReturn)}>Sign in</Link>;
 
   return (
     <SitePage title="Discover events and meet people" tone="night">
       <section className="ogt-night ogt-book-hero">
         <div className="ogt-night-sky" aria-hidden="true" />
         <div className="ogt-wrap space-y-6">
-          <h1 className="ogt-h1">What’s happening in <em>{city}?</em></h1>
+          <h1 className="ogt-h1">Find your people in <em>{city}.</em></h1>
+          <p>Find a meetup, meet someone new, or make plans to travel together.</p>
+          <nav aria-label="Discover" className="flex flex-wrap gap-4">
+            <a className="ogt-link" href="#meet-travelers">Meet people</a>
+            <a className="ogt-link" href="#discover-events">Find events</a>
+            <Link className="ogt-link" to="/trips">My trips</Link>
+          </nav>
           <form key={params.toString()} onSubmit={search} className="ogt-panel grid gap-3 sm:grid-cols-4 items-end">
             <label className="space-y-2">City<Input name="city" defaultValue={city} required maxLength={100} /></label>
             <label className="space-y-2">From<Input type="date" name="start" defaultValue={start} min={today} required /></label>
@@ -283,9 +342,12 @@ export default function TravelDiscover() {
       <section className="ogt-section-tight">
         <div className="ogt-wrap space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="ogt-h2">Events</h2>
+            <h2 className="ogt-h2" id="discover-events">Events</h2>
             <Link className="ogt-link" to="/trips">My trip</Link>
           </div>
+          <label className="block max-w-md space-y-2">Search event titles
+            <Input type="search" value={keyword} onChange={(event) => setKeyword(event.target.value)} maxLength={100} />
+          </label>
           <div className="flex flex-wrap gap-2" aria-label="Event categories">
             {['', ...categories].map((value) => <Button key={value} aria-pressed={category === value} variant={category === value ? 'default' : 'outline'} onClick={() => setCategory(value)}>{value || 'All events'}</Button>)}
           </div>
@@ -314,8 +376,22 @@ export default function TravelDiscover() {
               );
             })}
           </div>
-          {user && <section className="ogt-panel space-y-4" aria-labelledby="meet-travelers">
+          <section className="ogt-panel space-y-4" aria-labelledby="meet-travelers">
             <h2 className="ogt-h3" id="meet-travelers"><Users className="inline mr-2" size={20} />Meet people in {city}</h2>
+            {!loading && !user && <div className="flex flex-wrap items-center gap-4">
+              <Link className="ogt-btn" to="/auth?tab=signup" state={{ from: { pathname: authReturn } }}
+                onClick={() => rememberAfterAuth(authReturn)}>Create an account</Link>
+              {signIn}
+            </div>}
+            {user && socialProfile.isLoading && <p role="status">Loading your social profile…</p>}
+            {user && socialProfile.isError && <p role="alert">Your social profile could not load. <button className="ogt-link" onClick={() => void socialProfile.refetch()}>Try again</button></p>}
+            {user && socialProfile.isSuccess && (!ready || editingProfile) &&
+              <SocialOnboarding key={user.id} name={socialProfile.data.identity?.display_name ?? ''}
+                city={socialProfile.data.identity?.home_city ?? city} answers={answers ?? undefined}
+                busy={saveProfile.isPending} failed={saveProfile.isError} onSave={saveProfile.mutate}
+                onCancel={ready ? () => setEditingProfile(false) : undefined} />}
+            {user && ready && !editingProfile && <>
+            <Button variant="outline" onClick={() => { saveProfile.reset(); setEditingProfile(true); }}>Edit social profile</Button>
             {preference.isError && <p role="alert">Could not load your meeting preferences.</p>}
             {optIn.isError && !prompt && <p role="alert">Could not update your preferences.</p>}
             {!meet && <Button disabled={preference.isLoading || optIn.isPending || Boolean(end && end < start)}
@@ -327,6 +403,13 @@ export default function TravelDiscover() {
             {preference.data && <Button variant="ghost" disabled={optIn.isPending || swipe.isPending}
               onClick={() => optIn.mutate({ first: start, last: end || start, enabled: false })}>Turn off for {city}</Button>}
             {meet && <>
+              <label className="flex flex-wrap items-center gap-2">
+                I’m here to
+                <select className="rounded-md border bg-background px-3 py-2" value={intention}
+                  onChange={(event) => { setMode(event.target.value); setInterest(''); setChatPeer(null); setReaction(null); }}>
+                  {answers?.intentions.map((key) => <option key={key} value={key}>{intentions[key as keyof typeof intentions]}</option>)}
+                </select>
+              </label>
               <div className="flex gap-2">
                 <Button variant={!showMatches ? 'default' : 'outline'} onClick={() => setShowMatches(false)}>For you</Button>
                 <Button variant={showMatches ? 'default' : 'outline'} onClick={() => { setShowMatches(true); void people.refetch(); }}>Matches ({matches.length})</Button>
@@ -350,12 +433,22 @@ export default function TravelDiscover() {
                 }}>
                 {candidate.avatar_url && <img draggable={false} src={candidate.avatar_url} alt="" className="size-20 rounded-full object-cover" />}
                 <h3 className="ogt-h3">{candidate.display_name}</h3>
-                <p>{candidate.bio}</p>
+                {candidate.bio && <p>{candidate.bio}</p>}
+                <div className="rounded-xl bg-muted p-4">
+                  <p className="ogt-muted">{prompts[candidate.prompt_key]}</p>
+                  <p className="whitespace-pre-wrap break-words text-lg">{candidate.prompt_answer}</p>
+                </div>
+                {candidate.incoming_like && <p>{candidate.display_name} liked your profile.</p>}
+                {candidate.incoming_opener && <blockquote className="break-words rounded-md border-l-2 pl-3">
+                  {candidate.incoming_prompt && <p className="ogt-muted">{prompts[candidate.incoming_prompt]}</p>}
+                  {candidate.incoming_opener}
+                </blockquote>}
                 {candidate.interests?.length ? <p>{candidate.interests.join(' · ')}</p> : null}
                 {candidate.shared_event && <p>You’re both going to {candidate.shared_event}.</p>}
                 <div className="flex gap-2">
                   <Button variant="outline" disabled={swipe.isPending} onClick={() => swipe.mutate({ who: candidate, liked: false })}>Pass</Button>
-                  <Button disabled={swipe.isPending} onClick={() => swipe.mutate({ who: candidate, liked: true })}>Interested</Button>
+                  <Button disabled={swipe.isPending} onClick={() => swipe.mutate({ who: candidate, liked: true })}>{candidate.incoming_like ? 'Match' : 'Like profile'}</Button>
+                  <Button variant="outline" disabled={swipe.isPending} onClick={() => { swipe.reset(); setReaction({ person: candidate, text: '' }); }}>Reply to prompt</Button>
                 </div>
               </article>}
               {!showMatches && people.isSuccess && !candidate && <p>No more profiles for these dates.</p>}
@@ -364,9 +457,29 @@ export default function TravelDiscover() {
                 : <p>No mutual matches yet.</p>)}
               {showMatches && chatPerson && <MatchChat key={cityKey + chatPerson.user_id} city={cityKey} userId={user.id} person={chatPerson} />}
             </>}
-          </section>}
+            </>}
+          </section>
         </div>
       </section>
+      <Dialog open={Boolean(reaction)} onOpenChange={(open) => { if (!open && !swipe.isPending) setReaction(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reply to {reaction?.person.display_name}’s prompt</DialogTitle>
+            <DialogDescription>{reaction && prompts[reaction.person.prompt_key]}</DialogDescription>
+          </DialogHeader>
+          {reaction && <form className="space-y-3" onSubmit={(event) => {
+            event.preventDefault();
+            if (!reaction.text.trim() || swipe.isPending) return;
+            swipe.mutate({ who: reaction.person, liked: true, opener: reaction.text.trim(), promptKey: reaction.person.prompt_key });
+          }}>
+            <p className="break-words">{reaction.person.prompt_answer}</p>
+            <Textarea aria-label="Your reply" maxLength={280} required value={reaction.text}
+              onChange={(event) => setReaction({ ...reaction, text: event.target.value })} />
+            {swipe.isError && <p role="alert">Your reply could not be sent. Try again.</p>}
+            <Button type="submit" disabled={!reaction.text.trim() || swipe.isPending}>Send like with reply</Button>
+          </form>}
+        </DialogContent>
+      </Dialog>
       <Dialog open={Boolean(prompt)} onOpenChange={(open) => { if (!open && !save.isPending && !optIn.isPending) setPrompt(null); }}>
         <DialogContent>
           <DialogHeader>

@@ -16,7 +16,7 @@ const Auth = () => {
   const location = useLocation();
   const { user, signUp, sendOTP, otpStep, clearOTPStep, signInWithGoogle, signInWithFacebook } = useAuth();
   
-  const [activeTab, setActiveTab] = useState('signin');
+  const [activeTab, setActiveTab] = useState(() => new URLSearchParams(location.search).get('tab') === 'signup' ? 'signup' : 'signin');
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
