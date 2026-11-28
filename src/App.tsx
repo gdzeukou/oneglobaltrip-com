@@ -66,6 +66,7 @@ const About = lazy(() => import("./pages/About"));
 const Blog = lazy(() => import("./pages/Blog"));
 const Testimonials = lazy(() => import("./pages/Testimonials"));
 const Settings = lazy(() => import("./pages/Settings"));
+const TravelDiscover = lazy(() => import("./pages/discover/TravelDiscover"));
 const DiscoverGlobal = lazy(() => import("./pages/discover/DiscoverGlobal"));
 const DiscoverNearby = lazy(() => import("./pages/discover/DiscoverNearby"));
 const Destination = lazy(() => import("./pages/Destination"));
@@ -190,11 +191,7 @@ function App() {
                       } />
                       
                       {/* Discover/Social Routes */}
-                      <Route path="/discover" element={
-                        <ProtectedRoute requireEmailVerification={false}>
-                          <DiscoverGlobal />
-                        </ProtectedRoute>
-                      } />
+                      <Route path="/discover" element={<TravelDiscover />} />
                       <Route path="/discover/global" element={
                         <ProtectedRoute requireEmailVerification={false}>
                           <DiscoverGlobal />

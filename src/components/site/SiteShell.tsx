@@ -14,6 +14,7 @@ import '@/styles/site-fx.css';
 import { useReveal } from '@/components/site/fx';
 
 export const NAV = [
+  { to: '/discover', label: 'Discover' },
   { to: '/flights', label: 'Flights' },
   { to: '/stays', label: 'Stays' },
   { to: '/cars', label: 'Cars' },

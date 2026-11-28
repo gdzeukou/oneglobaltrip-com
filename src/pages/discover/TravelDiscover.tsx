@@ -1,0 +1,393 @@
+import { useState, useRef, type FormEvent } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { CalendarDays, MapPin, Users } from 'lucide-react';
+import { SitePage } from '@/components/site/SiteShell';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
+
+const categories = ['Cinema', 'Nightlife', 'Music', 'Culture', 'Other'];
+const localToday = () => new Date().toLocaleDateString('sv-SE');
+const eventDate = (date: string) => new Date(date + 'T12:00:00').toLocaleDateString(undefined, {
+  weekday: 'short', month: 'short', day: 'numeric',
+});
+
+type TravelEvent = {
+  id: string; city: string; title: string; category: string; venue: string;
+  event_date: string; local_time: string | null; booking_url: string | null;
+};
+type Plan = { event_id: string; status: 'interested' | 'going'; share_presence: boolean; travel_events: TravelEvent };
+type Person = {
+  user_id: string; display_name: string; avatar_url: string | null; bio: string | null;
+  interests: string[] | null; shared_event: string | null; matched: boolean; swiped: boolean;
+};
+
+function useEventPlans(userId?: string) {
+  return useQuery({
+    queryKey: ['travel-event-plans', userId],
+    enabled: Boolean(userId),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('travel_event_plans')
+        .select('event_id,status,share_presence,travel_events(*)').eq('user_id', userId!);
+      if (error) throw error;
+      return (data ?? []) as unknown as Plan[];
+    },
+  });
+}
+
+export function SavedTravelEvents() {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const plans = useEventPlans(user?.id);
+  const edit = useMutation({
+    mutationFn: async ({ eventId, keepPrivate }: { eventId: string; keepPrivate?: boolean }) => {
+      const request = keepPrivate
+        ? supabase.from('travel_event_plans').update({ share_presence: false })
+        : supabase.from('travel_event_plans').delete();
+      const { error } = await request.eq('user_id', user!.id).eq('event_id', eventId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void client.invalidateQueries({ queryKey: ['travel-event-plans', user?.id] });
+      void client.invalidateQueries({ queryKey: ['travel-people', user?.id] });
+    },
+  });
+  const cities = [...new Set(plans.data?.map(({ travel_events }) => travel_events.city))].sort();
+
+  return (
+    <section className="ogt-section-tight">
+      <div className="ogt-wrap space-y-4">
+        <h2 className="ogt-h2">Event plans</h2>
+        <Link to="/discover" className="ogt-link">Explore events</Link>
+        {plans.isLoading && <p role="status">Loading event plans…</p>}
+        {plans.isError && <p role="alert">Event plans could not load.</p>}
+        {edit.isError && <p role="alert">Your change could not be saved. Try again.</p>}
+        {user && plans.isSuccess && !cities.length && <p className="ogt-muted">Your saved events will appear here.</p>}
+        {cities.map((city) => (
+          <div key={city} className="ogt-panel space-y-3">
+            <h3 className="ogt-h3">{city}</h3>
+            <ul className="space-y-3">
+              {plans.data?.filter((plan) => plan.travel_events.city === city)
+                .sort((a, b) => a.travel_events.event_date.localeCompare(b.travel_events.event_date))
+                .map(({ event_id, status, share_presence, travel_events: event }) => (
+                  <li key={event_id} className="flex flex-wrap items-center justify-between gap-3">
+                    <div><strong>{event.title}</strong><br />
+                      <span className="ogt-muted">
+                        {eventDate(event.event_date)} · {status === 'going' ? 'Going' : 'Interested'} · {share_presence ? 'Shared with eligible travelers' : 'Private'}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {share_presence && <Button variant="outline" disabled={edit.isPending} onClick={() => edit.mutate({ eventId: event_id, keepPrivate: true })}>Make private</Button>}
+                      <Button variant="ghost" disabled={edit.isPending} onClick={() => edit.mutate({ eventId: event_id })} aria-label={'Remove ' + event.title}>Remove</Button>
+                    </div>
+                  </li>
+                ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function MatchChat({ city, userId, person }: { city: string; userId: string; person: Person }) {
+  const client = useQueryClient();
+  const [draft, setDraft] = useState('');
+  const queryKey = ['travel-messages', city, userId, person.user_id];
+  const messages = useQuery({
+    queryKey,
+    refetchInterval: 8000,
+    queryFn: async () => {
+      const peer = person.user_id;
+      const { data, error } = await supabase.from('travel_messages').select('id,sender_id,body')
+        .eq('city', city)
+        .or(`and(sender_id.eq.${userId},recipient_id.eq.${peer}),and(sender_id.eq.${peer},recipient_id.eq.${userId})`)
+        .order('created_at', { ascending: false }).limit(50);
+      if (error) throw error;
+      return [...data].reverse();
+    },
+  });
+  const send = useMutation({
+    mutationFn: async (body: string) => {
+      const { error } = await supabase.from('travel_messages').insert({
+        city, recipient_id: person.user_id, body,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      setDraft('');
+      void client.invalidateQueries({ queryKey });
+    },
+  });
+
+  return (
+    <div className="space-y-3 rounded-lg border p-4">
+      <h3 className="ogt-h3">Chat with {person.display_name}</h3>
+      {messages.isLoading && <p role="status">Loading conversation…</p>}
+      {messages.isError && <p role="alert">The conversation could not load.</p>}
+      <ul className="max-h-72 space-y-2 overflow-auto" aria-label="Recent messages">
+        {messages.data?.map((message) => <li key={message.id} className="break-words"><strong>{message.sender_id === userId ? 'You' : person.display_name}</strong> {message.body}</li>)}
+      </ul>
+      <form className="flex gap-2" onSubmit={(event) => {
+        event.preventDefault();
+        if (draft.trim() && !send.isPending) send.mutate(draft.trim());
+      }}>
+        <Input aria-label="Message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1000} disabled={send.isPending} />
+        <Button type="submit" disabled={send.isPending || !draft.trim()}>Send</Button>
+      </form>
+      {send.isError && <p role="alert">Message could not be sent.</p>}
+    </div>
+  );
+}
+
+export default function TravelDiscover() {
+  const { user } = useAuth();
+  const client = useQueryClient();
+  const location = useLocation();
+  const [params, setParams] = useSearchParams();
+  const city = (params.get('city') || 'Houston').trim().slice(0, 100) || 'Houston';
+  const cityKey = city.toLowerCase();
+  const today = localToday();
+  const start = params.get('start') || today;
+  const end = params.get('end') || '';
+  const [category, setCategory] = useState('');
+  const [prompt, setPrompt] = useState<{ event: TravelEvent; stage: 'share' | 'meet' } | null>(null);
+  const [meet, setMeet] = useState(false);
+  const [contextEvent, setContextEvent] = useState<string | null>(null);
+  const [showMatches, setShowMatches] = useState(false);
+  const [chatPeer, setChatPeer] = useState<string | null>(null);
+  const [interest, setInterest] = useState('');
+  const pointer = useRef<number | null>(null);
+  const plans = useEventPlans(user?.id);
+
+  const events = useQuery({
+    queryKey: ['travel-events', cityKey, start, end, category],
+    queryFn: async () => {
+      const escapedCity = city.replace(/[\\%_]/g, '\\$&');
+      let request = supabase.from('travel_events').select('*').ilike('city', escapedCity)
+        .gte('event_date', start).order('event_date').order('local_time').limit(60);
+      if (end) request = request.lte('event_date', end);
+      if (category) request = request.eq('category', category);
+      const { data, error } = await request;
+      if (error) throw error;
+      return data as TravelEvent[];
+    },
+  });
+
+  const preference = useQuery({
+    queryKey: ['travel-meet', user?.id, cityKey],
+    enabled: Boolean(user),
+    queryFn: async () => {
+      const { data, error } = await supabase.from('travel_meet_preferences')
+        .select('start_on,end_on').eq('user_id', user!.id).eq('city', cityKey).maybeSingle();
+      if (error) throw error;
+      return data as { start_on: string; end_on: string } | null;
+    },
+  });
+
+  const people = useQuery({
+    queryKey: ['travel-people', user?.id, cityKey, contextEvent],
+    refetchInterval: 15000,
+    enabled: Boolean(user && meet && preference.data),
+    queryFn: async () => {
+      const { data, error } = await supabase.rpc('travel_people', { p_city: cityKey, p_event_id: contextEvent });
+      if (error) throw error;
+      return data as Person[];
+    },
+  });
+
+  const save = useMutation({
+    mutationFn: async ({ event, status, share }: { event: TravelEvent; status: Plan['status']; share: boolean }) => {
+      const { error } = await supabase.from('travel_event_plans').upsert({
+        user_id: user!.id, event_id: event.id, status, share_presence: share,
+      });
+      if (error) throw error;
+    },
+    onSuccess: (_, { event, status }) => {
+      void client.invalidateQueries({ queryKey: ['travel-event-plans', user?.id] });
+      void client.invalidateQueries({ queryKey: ['travel-people', user?.id] });
+      if (status === 'going') setPrompt({ event, stage: 'meet' });
+    },
+  });
+
+  const optIn = useMutation({
+    mutationFn: async ({ first, last, enabled }: { first: string; last: string; enabled: boolean }) => {
+      const result = enabled
+        ? await supabase.from('travel_meet_preferences').upsert({
+          user_id: user!.id, city: cityKey, start_on: first, end_on: last,
+        })
+        : await supabase.from('travel_meet_preferences').delete().eq('user_id', user!.id).eq('city', cityKey);
+      if (result.error) throw result.error;
+      return enabled ? { start_on: first, end_on: last } : null;
+    },
+    onSuccess: (value) => {
+      client.setQueryData(['travel-meet', user?.id, cityKey], value);
+      void client.invalidateQueries({ queryKey: ['travel-people', user?.id] });
+      setMeet(Boolean(value));
+      setPrompt(null);
+    },
+  });
+
+  const swipe = useMutation({
+    mutationFn: async ({ who, liked }: { who: Person; liked: boolean }) => {
+      const { error } = await supabase.from('travel_swipes').upsert({
+        user_id: user!.id, city: cityKey, target_id: who.user_id, liked,
+      });
+      if (error) throw error;
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['travel-people', user?.id, cityKey] }),
+  });
+
+  const search = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const next = new URLSearchParams();
+    for (const key of ['city', 'start', 'end']) {
+      const value = String(form.get(key) ?? '').trim();
+      if (value) next.set(key, value);
+    }
+    setMeet(false);
+    setShowMatches(false);
+    setChatPeer(null);
+    setInterest('');
+    setContextEvent(null);
+    setParams(next);
+  };
+
+  const interestOptions = [...new Set(people.data?.flatMap((person) => person.interests ?? []))].sort();
+  const candidate = people.data?.find((person) => !person.swiped && (!interest || person.interests?.includes(interest)));
+  const matches = people.data?.filter((person) => person.matched) ?? [];
+  const chatPerson = matches.find((person) => person.user_id === chatPeer);
+  const signIn = <Link className="ogt-link" to="/auth" state={{ from: { pathname: location.pathname + location.search } }}>Sign in to save or meet people</Link>;
+
+  return (
+    <SitePage title="Discover events and meet people" tone="night">
+      <section className="ogt-night ogt-book-hero">
+        <div className="ogt-night-sky" aria-hidden="true" />
+        <div className="ogt-wrap space-y-6">
+          <h1 className="ogt-h1">What’s happening in <em>{city}?</em></h1>
+          <form key={params.toString()} onSubmit={search} className="ogt-panel grid gap-3 sm:grid-cols-4 items-end">
+            <label className="space-y-2">City<Input name="city" defaultValue={city} required maxLength={100} /></label>
+            <label className="space-y-2">From<Input type="date" name="start" defaultValue={start} min={today} required /></label>
+            <label className="space-y-2">Through<Input type="date" name="end" defaultValue={end} min={today} /></label>
+            <Button type="submit">Find events</Button>
+          </form>
+        </div>
+      </section>
+      <section className="ogt-section-tight">
+        <div className="ogt-wrap space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="ogt-h2">Events</h2>
+            <Link className="ogt-link" to="/trips">My trip</Link>
+          </div>
+          <div className="flex flex-wrap gap-2" aria-label="Event categories">
+            {['', ...categories].map((value) => <Button key={value} aria-pressed={category === value} variant={category === value ? 'default' : 'outline'} onClick={() => setCategory(value)}>{value || 'All events'}</Button>)}
+          </div>
+          {!user && signIn}
+          {events.isLoading && <p role="status">Loading events…</p>}
+          {end && end < start && <p role="alert">Choose an end date on or after the start date.</p>}
+          {events.isError && <p role="alert">Events could not load. <button onClick={() => void events.refetch()} className="ogt-link">Try again</button></p>}
+          {events.isSuccess && !events.data.length && !(end && end < start) && <p>No listed events for this search. Try another date or city.</p>}
+          {save.isError && !prompt && <p role="alert">Your event could not be saved. Try again.</p>}
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {events.data?.map((event) => {
+              const plan = plans.data?.find((item) => item.event_id === event.id);
+              return (
+                <article className="ogt-panel space-y-3" key={event.id}>
+                  <p className="ogt-eyebrow">{event.category}</p>
+                  <h3 className="ogt-h3">{event.title}</h3>
+                  <p className="flex gap-2 items-center"><CalendarDays size={17} aria-hidden="true" />{eventDate(event.event_date)} {event.local_time?.slice(0, 5)}</p>
+                  <p className="flex gap-2 items-center"><MapPin size={17} aria-hidden="true" />{event.venue}</p>
+                  {plan && <p className="ogt-muted">{plan.status === 'going' ? 'Going' : 'Interested'} · {plan.share_presence ? 'Shared with eligible travelers' : 'Private'}</p>}
+                  {event.booking_url && <a className="ogt-link" href={event.booking_url} target="_blank" rel="noreferrer">Organizer tickets</a>}
+                  {user && <div className="flex flex-wrap gap-2">
+                    <Button variant="outline" disabled={save.isPending || Boolean(plan)} onClick={() => { save.reset(); save.mutate({ event, status: 'interested', share: false }); }}>Interested</Button>
+                    <Button disabled={save.isPending} onClick={() => { save.reset(); optIn.reset(); setPrompt({ event, stage: 'share' }); }}>I’m going</Button>
+                  </div>}
+                </article>
+              );
+            })}
+          </div>
+          {user && <section className="ogt-panel space-y-4" aria-labelledby="meet-travelers">
+            <h2 className="ogt-h3" id="meet-travelers"><Users className="inline mr-2" size={20} />Meet people in {city}</h2>
+            {preference.isError && <p role="alert">Could not load your meeting preferences.</p>}
+            {optIn.isError && !prompt && <p role="alert">Could not update your preferences.</p>}
+            {!meet && <Button disabled={preference.isLoading || optIn.isPending || Boolean(end && end < start)}
+              onClick={() => {
+                setContextEvent(null);
+                optIn.mutate({ first: start, last: end || start, enabled: true });
+              }}>{preference.data ? 'Update dates and show profiles' : 'Opt in for these dates'}</Button>}
+            {!meet && !end && <p className="ogt-muted">Choose a date range to meet people throughout your stay.</p>}
+            {preference.data && <Button variant="ghost" disabled={optIn.isPending || swipe.isPending}
+              onClick={() => optIn.mutate({ first: start, last: end || start, enabled: false })}>Turn off for {city}</Button>}
+            {meet && <>
+              <div className="flex gap-2">
+                <Button variant={!showMatches ? 'default' : 'outline'} onClick={() => setShowMatches(false)}>For you</Button>
+                <Button variant={showMatches ? 'default' : 'outline'} onClick={() => { setShowMatches(true); void people.refetch(); }}>Matches ({matches.length})</Button>
+              </div>
+              {!showMatches && interestOptions.length > 0 && <label className="flex flex-wrap items-center gap-2">
+                Interest <select className="rounded-md border bg-background px-3 py-2" value={interest} onChange={(event) => setInterest(event.target.value)}>
+                  <option value="">Any interest</option>
+                  {interestOptions.map((value) => <option key={value} value={value}>{value}</option>)}
+                </select>
+              </label>}
+              {people.isLoading && <p role="status">Loading profiles…</p>}
+              {people.isError && <p role="alert">Could not load profiles. <button className="ogt-link" onClick={() => void people.refetch()}>Try again</button></p>}
+              {swipe.isError && <p role="alert">Your swipe could not be saved. Try again.</p>}
+              {!showMatches && candidate && <article className="max-w-lg border rounded-xl p-5 space-y-3 touch-pan-y"
+                onPointerDown={(event) => { pointer.current = event.clientX; }}
+                onPointerCancel={() => { pointer.current = null; }}
+                onPointerUp={(event) => {
+                  const distance = pointer.current === null ? 0 : event.clientX - pointer.current;
+                  pointer.current = null;
+                  if (Math.abs(distance) >= 65 && !swipe.isPending) swipe.mutate({ who: candidate, liked: distance > 0 });
+                }}>
+                {candidate.avatar_url && <img draggable={false} src={candidate.avatar_url} alt="" className="size-20 rounded-full object-cover" />}
+                <h3 className="ogt-h3">{candidate.display_name}</h3>
+                <p>{candidate.bio}</p>
+                {candidate.interests?.length ? <p>{candidate.interests.join(' · ')}</p> : null}
+                {candidate.shared_event && <p>You’re both going to {candidate.shared_event}.</p>}
+                <div className="flex gap-2">
+                  <Button variant="outline" disabled={swipe.isPending} onClick={() => swipe.mutate({ who: candidate, liked: false })}>Pass</Button>
+                  <Button disabled={swipe.isPending} onClick={() => swipe.mutate({ who: candidate, liked: true })}>Interested</Button>
+                </div>
+              </article>}
+              {!showMatches && people.isSuccess && !candidate && <p>No more profiles for these dates.</p>}
+              {showMatches && people.isSuccess && (matches.length
+                ? <ul className="space-y-2">{matches.map((person) => <li className="flex flex-wrap items-center gap-3" key={person.user_id}>{person.display_name}{person.shared_event ? ' · ' + person.shared_event : ''}<Button variant="outline" onClick={() => setChatPeer(person.user_id)}>Chat</Button></li>)}</ul>
+                : <p>No mutual matches yet.</p>)}
+              {showMatches && chatPerson && <MatchChat key={cityKey + chatPerson.user_id} city={cityKey} userId={user.id} person={chatPerson} />}
+            </>}
+          </section>}
+        </div>
+      </section>
+      <Dialog open={Boolean(prompt)} onOpenChange={(open) => { if (!open && !save.isPending && !optIn.isPending) setPrompt(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{prompt?.stage === 'share' ? 'Share your attendance?' : 'Meet people during this trip?'}</DialogTitle>
+            <DialogDescription>
+              {prompt?.stage === 'share'
+                ? 'Add this event to My trip. If you share attendance, people who also share attendance at this event can see it on eligible profile cards.'
+                : 'See discoverable locals and travelers whose dates overlap yours. You can turn this off later.'}
+            </DialogDescription>
+          </DialogHeader>
+          {prompt?.stage === 'share' && <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={save.isPending} onClick={() => save.mutate({ event: prompt.event, status: 'going', share: false })}>Add privately</Button>
+            <Button disabled={save.isPending} onClick={() => save.mutate({ event: prompt.event, status: 'going', share: true })}>Add and share</Button>
+          </div>}
+          {prompt?.stage === 'meet' && <div className="flex flex-wrap gap-2">
+            <Button variant="outline" disabled={optIn.isPending} onClick={() => setPrompt(null)}>Not now</Button>
+            <Button disabled={optIn.isPending} onClick={() => {
+              setContextEvent(prompt.event.id);
+              optIn.mutate({ first: end ? start : prompt.event.event_date, last: end || prompt.event.event_date, enabled: true });
+            }}>Show people</Button>
+          </div>}
+          {(save.isError || optIn.isError) && <p role="alert">Could not save your choice. Try again.</p>}
+        </DialogContent>
+      </Dialog>
+    </SitePage>
+  );
+}

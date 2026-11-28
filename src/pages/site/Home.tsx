@@ -64,11 +64,11 @@ export default function Home() {
     <SitePage title="Flights, stays, cars, activities and cruises, from anywhere to anywhere" tone="night">
       <GlobeHero from={from} to={to}>
         <p className="ogt-eyebrow">One trip. Everything in it.</p>
-        <h1 className="ogt-h1">Where to next? <em>We take you there.</em></h1>
+        <h1 className="ogt-h1">Find your next plan. <em>Near or far.</em></h1>
         <p className="ogt-lede" style={{ marginTop: '1.25rem' }}>
-          Tell us where you are and where you want to go. Flights, stays, cars, activities and cruises, put together
-          into one trip and confirmed by a person.
+          Explore events where you are or where you’re headed. Save a plan to your trip and meet people there if you choose.
         </p>
+        <div className="mt-6"><HotLink to={trip.to.trim() ? "/discover?city=" + encodeURIComponent(trip.to.trim().split(",")[0].trim()) : "/discover"}>Discover events</HotLink></div>
         <div className="ogt-globehero-check">
           <TripBar value={trip} onChange={change} />
         </div>
