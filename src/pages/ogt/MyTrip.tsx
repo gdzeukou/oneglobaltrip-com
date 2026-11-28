@@ -5,6 +5,8 @@ import { SitePage } from '@/components/site/SiteShell';
 import { HotLink } from '@/components/site/fx';
 import { clearTrip, loadTrip, removeFromTrip, type TripItem } from '@/data/travelCatalog';
 
+import { SavedTravelEvents } from '@/pages/discover/TravelDiscover';
+
 export default function MyTrip() {
   const [trip, setTrip] = useState<TripItem[]>([]);
   useEffect(() => { setTrip(loadTrip()); }, []);
@@ -23,6 +25,8 @@ export default function MyTrip() {
           </p>
         </div>
       </section>
+
+      <SavedTravelEvents />
 
       <section className="ogt-section">
         <div className="ogt-wrap">
