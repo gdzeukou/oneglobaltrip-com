@@ -1,8 +1,8 @@
 /**
  * The one header, footer and page frame for One Global Trip.
  *
- * Four things in the menu, because that is what the business sells: visas,
- * the appointment hunt, a price list, and the trip itself.
+ * The menu follows what people come to do: swipe, meet people, keep their
+ * trips, and book one. Flights, stays and visas sit one level down.
  */
 
 import React, { useEffect, useState } from 'react';
@@ -12,24 +12,24 @@ import { useAuth } from '@/contexts/AuthContext';
 import '@/styles/site.css';
 import '@/styles/site-fx.css';
 import { useReveal } from '@/components/site/fx';
+import { rememberAfterAuth } from '@/utils/afterAuth';
+
+const PEOPLE = '/discover#meet-travelers';
 
 export const NAV = [
-  { to: '/discover', label: 'Discover' },
-  { to: '/flights', label: 'Flights' },
-  { to: '/stays', label: 'Stays' },
-  { to: '/cars', label: 'Cars' },
-  { to: '/activities', label: 'Activities' },
-  { to: '/packages', label: 'Packages' },
-  { to: '/visas', label: 'Visas' },
+  { to: '/', label: 'Swipe' },
+  { to: '/discover', label: 'Meet people' },
+  { to: '/trips', label: 'My trips' },
+  { to: '/packages', label: 'Trip ideas' },
+  { to: '/startmytrip', label: 'Book a trip' },
 ];
 
-/** The rest, shown in the phone menu and the footer. */
+/** Booking and visas, shown in the phone menu and the footer. */
 const MORE = [
-  { to: '/cruises', label: 'Cruises' },
-  { to: '/scoutpass', label: 'Visa appointments' },
-  { to: '/pricing', label: 'Visa pricing' },
-  { to: '/plan', label: 'Route planner' },
-  { to: '/trips', label: 'My trip' },
+  { to: '/flights', label: 'Flights' },
+  { to: '/stays', label: 'Stays' },
+  { to: '/activities', label: 'Activities' },
+  { to: '/visas', label: 'Visas' },
 ];
 
 /** Rough, uneven ink for the stamps. Referenced from CSS as url(#ogt-ink). */
@@ -64,12 +64,14 @@ export function SiteHeader() {
           </Link>
           <nav className="ogt-nav" aria-label="Main">
             {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to}>{n.label}</NavLink>
+              <NavLink key={n.to} to={n.to} end>{n.label}</NavLink>
             ))}
           </nav>
           <div className="ogt-header-actions">
             <Link to={user ? '/dashboard' : '/auth'} className="ogt-signin">{user ? 'My account' : 'Sign in'}</Link>
-            <Link to="/startmytrip" className="ogt-btn">Start my trip</Link>
+            {user
+              ? <Link to={PEOPLE} className="ogt-btn">My matches</Link>
+              : <Link to="/auth?tab=signup" className="ogt-btn" state={{ from: { pathname: PEOPLE } }} onClick={() => rememberAfterAuth(PEOPLE)}>Create profile</Link>}
             <button
               type="button"
               className="ogt-menu-btn"
@@ -87,7 +89,9 @@ export function SiteHeader() {
             {[...NAV, ...MORE].map((n) => (
               <Link key={n.to} to={n.to}>{n.label}</Link>
             ))}
-            <Link to="/startmytrip">Start my trip</Link>
+            {user
+              ? <Link to={PEOPLE}>My matches</Link>
+              : <Link to="/auth?tab=signup" state={{ from: { pathname: PEOPLE } }} onClick={() => rememberAfterAuth(PEOPLE)}>Create profile</Link>}
             <Link to={user ? '/dashboard' : '/auth'}>{user ? 'My account' : 'Sign in'}</Link>
           </nav>
         )}
@@ -104,9 +108,18 @@ export function SiteFooter() {
           <div className="ogt-footer-brand">
             <p style={{ color: '#fff', fontWeight: 800, fontSize: '1.15rem', margin: 0 }}>One Global Trip</p>
             <p style={{ margin: '0.5rem 0 0', maxWidth: '22rem' }}>
-              Flights, stays, cars, activities and cruises, from anywhere to anywhere. And the visa, when the
-              trip needs one. Based in Houston, Texas.
+              Swipe cities, plans and people. Match with someone who wants to go where you do, and we book
+              the trip. Based in Houston, Texas.
             </p>
+          </div>
+          <div>
+            <h3>Meet</h3>
+            <ul>
+              <li><Link to="/">Swipe</Link></li>
+              <li><Link to="/discover">Meet people</Link></li>
+              <li><Link to="/discover#discover-events">Events</Link></li>
+              <li><Link to="/trips">My trips</Link></li>
+            </ul>
           </div>
           <div>
             <h3>Travel</h3>
@@ -126,14 +139,8 @@ export function SiteFooter() {
               <li><Link to="/visas/uk">United Kingdom</Link></li>
               <li><Link to="/visas/canada">Canada</Link></li>
               <li><Link to="/visas">All visas</Link></li>
-            </ul>
-          </div>
-          <div>
-            <h3>Services</h3>
-            <ul>
               <li><Link to="/scoutpass">Appointment hunt</Link></li>
               <li><Link to="/pricing">Pricing</Link></li>
-              <li><Link to="/start">Start my visa</Link></li>
             </ul>
           </div>
           <div>
@@ -141,7 +148,7 @@ export function SiteFooter() {
             <ul>
               <li><Link to="/plan">Route planner</Link></li>
               <li><Link to="/globe">The globe</Link></li>
-              <li><Link to="/trips">My trip</Link></li>
+              <li><Link to="/startmytrip">Start a trip</Link></li>
             </ul>
           </div>
           <div>
