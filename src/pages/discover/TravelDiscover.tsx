@@ -12,6 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Textarea } from '@/components/ui/textarea';
 import { rememberAfterAuth } from '@/utils/afterAuth';
 import { SocialOnboarding, intentions, prompts, type Answers, type ProfileSubmission } from './SocialOnboarding';
+import { TravelEventInvites } from './TravelEventInvites';
 import { TravelTripPlans } from './TravelTripPlans';
 
 const categories = ['Cinema', 'Nightlife', 'Music', 'Culture', 'Other'];
@@ -103,7 +104,7 @@ export function SavedTravelEvents() {
   );
 }
 
-function MatchChat({ city, userId, person }: { city: string; userId: string; person: Person }) {
+function MatchChat({ city, userId, person, events }: { city: string; userId: string; person: Person; events: TravelEvent[] }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState('');
   const queryKey = ['travel-messages', city, userId, person.user_id];
@@ -149,6 +150,7 @@ function MatchChat({ city, userId, person }: { city: string; userId: string; per
         <Button type="submit" disabled={send.isPending || !draft.trim()}>Send</Button>
       </form>
       {send.isError && <p role="alert">Message could not be sent.</p>}
+      <TravelEventInvites city={city} userId={userId} peerId={person.user_id} peerName={person.display_name} events={events} />
       <TravelTripPlans userId={userId} match={{ city, peerId: person.user_id }} />
     </div>
   );
@@ -455,7 +457,7 @@ export default function TravelDiscover() {
               {showMatches && people.isSuccess && (matches.length
                 ? <ul className="space-y-2">{matches.map((person) => <li className="flex flex-wrap items-center gap-3" key={person.user_id}>{person.display_name}{person.shared_event ? ' · ' + person.shared_event : ''}<Button variant="outline" onClick={() => setChatPeer(person.user_id)}>Chat</Button></li>)}</ul>
                 : <p>No mutual matches yet.</p>)}
-              {showMatches && chatPerson && <MatchChat key={cityKey + chatPerson.user_id} city={cityKey} userId={user.id} person={chatPerson} />}
+              {showMatches && chatPerson && <MatchChat key={cityKey + chatPerson.user_id} city={cityKey} userId={user.id} person={chatPerson} events={events.data ?? []} />}
             </>}
             </>}
           </section>
