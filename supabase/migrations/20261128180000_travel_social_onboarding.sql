@@ -77,7 +77,7 @@ begin
     prompt_key = excluded.prompt_key, prompt_answer = excluded.prompt_answer,
     adult_confirmed = excluded.adult_confirmed;
 end;
-$;
+$$;
 revoke all on function public.save_travel_social_profile(text, text, text[], text[], text, text, boolean)
   from public, anon, authenticated;
 grant execute on function public.save_travel_social_profile(text, text, text[], text[], text, text, boolean)
