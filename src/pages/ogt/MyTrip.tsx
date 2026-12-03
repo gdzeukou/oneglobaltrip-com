@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Check, Trash2 } from 'lucide-react';
 import { SitePage } from '@/components/site/SiteShell';
 import { HotLink } from '@/components/site/fx';
@@ -13,27 +13,29 @@ import { MyTravelTripPlans } from '@/pages/discover/TravelTripPlans';
 export default function MyTrip() {
   const [trip, setTrip] = useState<TripItem[]>([]);
   useEffect(() => { setTrip(loadTrip()); }, []);
+  const { hash } = useLocation();
+  const tab = ['#local-routes', '#events', '#bookings'].includes(hash) ? hash : '#trips';
   const total = trip.reduce((s, t) => s + t.price, 0);
   const kinds = new Set(trip.map((t) => t.kind.toLowerCase()));
 
   return (
-    <SitePage title="My trip" tone="night">
+    <SitePage title="My plans" tone="night">
       <section className="ogt-night ogt-book-hero">
         <div className="ogt-night-sky" aria-hidden="true" />
         <div className="ogt-wrap">
-          <p className="ogt-eyebrow">My trip</p>
-          <h1 className="ogt-h1">Your trip, in one place.</h1>
-          <p className="ogt-lede" style={{ marginTop: '1.25rem' }}>
-            Flights, stays, cars, cruises and activities all land here, with one total. We confirm the live prices, then you pay.
-          </p>
+          <h1 className="ogt-h1">My plans</h1>
+          <nav className="flex flex-wrap gap-2 mt-5" aria-label="My plans">
+            {([['#trips', 'Trips'], ['#events', 'Events'], ['#local-routes', 'Local routes'], ['#bookings', 'Booking shortlist']]).map(([id, label]) =>
+              <Link key={id} to={id} aria-current={tab === id ? 'page' : undefined} className={'ogt-btn ' + (tab === id ? 'ogt-btn-paper' : 'ogt-btn-glass')}>{label}</Link>)}
+          </nav>
         </div>
       </section>
 
-      <SavedCityRoutes />
-      <MyTravelTripPlans />
-      <SavedTravelEvents />
+      {tab === "#local-routes" && <SavedCityRoutes />}
+      {tab === "#trips" && <MyTravelTripPlans />}
+      {tab === "#events" && <SavedTravelEvents />}
 
-      <section className="ogt-section">
+      {tab === "#bookings" && <section className="ogt-section">
         <div className="ogt-wrap">
           {trip.length === 0 ? (
             <div className="ogt-panel" style={{ textAlign: 'center', maxWidth: '40rem', marginInline: 'auto' }}>
@@ -90,7 +92,7 @@ export default function MyTrip() {
             </div>
           )}
         </div>
-      </section>
+      </section>}
     </SitePage>
   );
 }

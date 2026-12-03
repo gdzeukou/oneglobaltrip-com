@@ -1,5 +1,5 @@
 import { useState, useRef, type FormEvent } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, MapPin, Users } from 'lucide-react';
 import { SitePage } from '@/components/site/SiteShell';
@@ -175,7 +175,9 @@ export default function TravelDiscover() {
   const { user, loading } = useAuth();
   const client = useQueryClient();
   const location = useLocation();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
+  const navigate = useNavigate();
+  const peopleView = location.hash === '#meet-travelers';
   const city = (params.get('city') || 'Houston').trim().slice(0, 100) || 'Houston';
   const cityKey = city.toLowerCase();
   const today = localToday();
@@ -326,14 +328,14 @@ export default function TravelDiscover() {
     setInterest('');
     setContextEvent(null);
     setReaction(null);
-    setParams(next);
+    navigate({ search: '?' + next.toString(), hash: location.hash });
   };
 
   const interestOptions = [...new Set(people.data?.flatMap((person) => person.interests ?? []))].sort();
   const candidate = people.data?.find((person) => !person.swiped && (!interest || person.interests?.includes(interest)));
   const matches = people.data?.filter((person) => person.matched) ?? [];
   const chatPerson = matches.find((person) => person.user_id === chatPeer);
-  const authReturn = location.pathname + location.search;
+  const authReturn = location.pathname + location.search + location.hash;
   const signIn = <Link className="ogt-link" to="/auth" state={{ from: { pathname: authReturn } }} onClick={() => rememberAfterAuth(authReturn)}>Sign in</Link>;
 
   return (
@@ -341,25 +343,21 @@ export default function TravelDiscover() {
       <section className="ogt-night ogt-book-hero">
         <div className="ogt-night-sky" aria-hidden="true" />
         <div className="ogt-wrap space-y-6">
-          <h1 className="ogt-h1">Find your people in <em>{city}.</em></h1>
-          <p>Find a meetup, meet someone new, or make plans to travel together.</p>
-          <nav aria-label="Discover" className="flex flex-wrap gap-4">
-            <a className="ogt-link" href="#meet-travelers">Meet people</a>
-            <a className="ogt-link" href="#discover-events">Find events</a>
-            <Link className="ogt-link" to="/trips">My trips</Link>
-          </nav>
+          <h1 className="ogt-h1">{peopleView ? 'Meet people in' : 'Events in'} <em>{city}.</em></h1>
+          <p>{peopleView ? 'Find a date, make friends, or meet a travel companion.' : 'Find something to do and save it to My plans.'}</p>
           <form key={params.toString()} onSubmit={search} className="ogt-panel grid gap-3 sm:grid-cols-4 items-end">
             <label className="space-y-2">City<Input name="city" defaultValue={city} required maxLength={100} /></label>
             <label className="space-y-2">From<Input type="date" name="start" defaultValue={start} min={today} required /></label>
             <label className="space-y-2">Through<Input type="date" name="end" defaultValue={end} min={today} /></label>
-            <Button type="submit">Find events</Button>
+            <Button type="submit">{peopleView ? "Update city and dates" : "Find events"}</Button>
           </form>
         </div>
       </section>
       <section className="ogt-section-tight">
         <div className="ogt-wrap space-y-5">
+          {!peopleView && <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="ogt-h2" id="discover-events">Events</h2>
+            <h2 className="ogt-h2" id="discover-events">Upcoming events</h2>
             <Link className="ogt-link" to="/trips">My trip</Link>
           </div>
           <label className="block max-w-md space-y-2">Search event titles
@@ -394,7 +392,8 @@ export default function TravelDiscover() {
               );
             })}
           </div>
-          <section className="ogt-panel space-y-4" aria-labelledby="meet-travelers">
+          </div>}
+          {(peopleView || contextEvent) && <section className="ogt-panel space-y-4" aria-labelledby="meet-travelers">
             <h2 className="ogt-h3" id="meet-travelers"><Users className="inline mr-2" size={20} />Meet people in {city}</h2>
             {!loading && !user && <div className="flex flex-wrap items-center gap-4">
               <Link className="ogt-btn" to="/auth?tab=signup" state={{ from: { pathname: authReturn } }}
@@ -476,7 +475,7 @@ export default function TravelDiscover() {
               {showMatches && chatPerson && <MatchChat key={cityKey + chatPerson.user_id} city={cityKey} userId={user.id} person={chatPerson} />}
             </>}
             </>}
-          </section>
+          </section>}
         </div>
       </section>
       <Dialog open={Boolean(reaction)} onOpenChange={(open) => { if (!open && !swipe.isPending) setReaction(null); }}>
