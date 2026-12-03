@@ -87,10 +87,11 @@ function Planner({ city, incoming }: { city: string; incoming: string }) {
 export default function GetAround() {
   const [params, setParams] = useSearchParams();
   const { hash } = useLocation();
+  const [plannerOpen, setPlannerOpen] = useState(false);
   const city = params.get('city')?.trim().slice(0, 120) || 'Houston';
   const stop = params.get('stop')?.trim().slice(0, 220) || '';
   const [draft, setDraft] = useState(city);
-  useEffect(() => setDraft(city), [city]);
+  useEffect(() => { setDraft(city); setPlannerOpen(false); }, [city]);
   const point = cities.find((c) => c.name.toLowerCase() === city.toLowerCase());
   const q = encodeURIComponent(city);
   const mapsSearch = 'https://www.google.com/maps/search/?api=1&query=';
@@ -98,13 +99,23 @@ export default function GetAround() {
   return <SitePage title={'Get around ' + city}>
     <div className="around"><div className="ogt-wrap">
       <header className="around-heading">
-        <h1>Get around <em>{city}.</em></h1>
+        <h1>Explore <em>{city}.</em></h1>
         <form onSubmit={(e) => { e.preventDefault(); if (draft.trim()) setParams({ city: draft.trim() }); }}>
           <MapPin size={17} aria-hidden="true"/><input aria-label="City to explore" required maxLength={120} list="around-cities" value={draft} onChange={(e) => setDraft(e.target.value)}/>
           <datalist id="around-cities">{cities.map((c) => <option key={c.name + c.lat} value={c.name}/>)}</datalist>
-          <button>Explore</button>
+          <button>Change city</button>
         </form>
       </header>
+      <div className="around-options">
+        <button type="button" aria-expanded={plannerOpen || Boolean(stop)} onClick={() => {
+          if (stop) setParams({ city });
+          else setPlannerOpen(!plannerOpen);
+        }}><span>Get directions</span><small>Walk, ride or drive</small><ArrowUpRight/></button>
+        <Link to={'/discover?city=' + q + '#discover-events'}><span>Find an event</span><small>See what’s happening</small><ArrowUpRight/></Link>
+        <Link to={'/discover?city=' + q + '#meet-travelers'}><span>Meet people</span><small>Match and make plans</small><ArrowUpRight/></Link>
+        <Link to={'/trip?to=' + q}><span>Flights &amp; stays</span><small>Plan a visit</small><ArrowUpRight/></Link>
+      </div>
+      {(plannerOpen || stop) && (
       <div className="around-grid">
         <Planner key={city + '|' + stop} city={city} incoming={stop}/>
         <section className="around-map" aria-label={'City overview for ' + city}>
@@ -113,13 +124,8 @@ export default function GetAround() {
           <div className="around-map-caption"><a href={mapsSearch + q} target="_blank" rel="noreferrer"><MapPin size={16}/> Open city map</a><a href={mapsSearch + encodeURIComponent('Transit stations in ' + city)} target="_blank" rel="noreferrer">Find transit stations ↗</a></div>
         </section>
       </div>
-      <section className="around-explore"><h2>Make plans in {city}</h2>
-        <div className="around-options">
-          <Link to={'/discover?city=' + q + '#meet-travelers'}><span>Meet people</span><small>Profiles, matches and chat</small><ArrowUpRight/></Link>
-          <Link to={'/discover?city=' + q + '#discover-events'}><span>Find a meetup</span><small>Events and RSVPs</small><ArrowUpRight/></Link>
-          <Link to={'/trip?to=' + q}><span>Flights &amp; stays</span><small>Search dates and compare offers</small><ArrowUpRight/></Link>
-        </div>
-      </section>
+      )}
+      <div className="around-shortcuts"><Link to="/swipe">Swipe trip ideas ↗</Link><Link to="/trips">Open my plans ↗</Link></div>
     </div></div>
   </SitePage>;
 }

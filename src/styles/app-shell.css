@@ -1,0 +1,12 @@
+
+.ogt .ogt-app-nav a { display: inline-flex; align-items: center; gap: .4rem; min-height: 44px; border-radius: 999px; padding: .45rem .8rem; }
+.ogt .ogt-app-nav a[aria-current="page"] { background: #deeadf; color: #19412d; }
+@media (max-width: 960px) {
+  .ogt { padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+  .ogt .ogt-app-nav {
+    position: fixed; inset: auto 0 0; z-index: 60; background: #fff;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .2rem;
+    padding: .4rem .45rem calc(.4rem + env(safe-area-inset-bottom)); border-top: 1px solid #d8dfd6;
+  }
+  .ogt .ogt-app-nav a { flex-direction: column; justify-content: center; gap: .18rem; padding: .3rem; color: #24362b; font-size: .76rem; text-decoration: none; }
+}

@@ -6,22 +6,22 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
-import { Menu, X } from 'lucide-react';
+import { Link, useLocation } from 'react-router-dom';
+import { Compass, Users, CalendarDays, Briefcase, Menu, X } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
 import '@/styles/site.css';
 import '@/styles/site-fx.css';
+import '@/styles/app-shell.css';
 import { useReveal } from '@/components/site/fx';
 import { rememberAfterAuth } from '@/utils/afterAuth';
 
 const PEOPLE = '/discover#meet-travelers';
 
 export const NAV = [
-  { to: '/', label: 'Get around' },
-  { to: '/swipe', label: 'Swipe' },
-  { to: '/discover', label: 'Meet people' },
-  { to: '/trips', label: 'My trips' },
-  { to: '/trip', label: 'Flights & stays' },
+  { to: '/', label: 'Explore', icon: Compass },
+  { to: '/discover#discover-events', label: 'Events', icon: CalendarDays },
+  { to: '/discover#meet-travelers', label: 'People', icon: Users },
+  { to: '/trips', label: 'My plans', icon: Briefcase },
 ];
 
 /** Booking and visas, shown in the phone menu and the footer. */
@@ -49,10 +49,13 @@ function InkFilter() {
 
 export function SiteHeader() {
   const { user } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, hash, search } = useLocation();
+  const city = new URLSearchParams(search).get('city');
+  const destination = (to: string) => city && to.startsWith('/discover#') ? '/discover?city=' + encodeURIComponent(city) + '#' + to.split('#')[1] : to;
+  const active = (to: string) => to === '/' ? pathname === '/' || pathname === '/swipe' : to === '/trips' ? pathname === '/trips' : pathname === '/discover' && (hash === '#meet-travelers' ? to.endsWith(hash) : to.endsWith('#discover-events'));
   const [open, setOpen] = useState(false);
 
-  useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => setOpen(false), [pathname, search, hash]);
 
   return (
     <header className="ogt-header">
@@ -62,9 +65,9 @@ export function SiteHeader() {
             <span className="ogt-logo-mark" aria-hidden="true">OGT</span>
             One Global Trip
           </Link>
-          <nav className="ogt-nav" aria-label="Main">
+          <nav className="ogt-nav ogt-app-nav" aria-label="Main">
             {NAV.map((n) => (
-              <NavLink key={n.to} to={n.to} end>{n.label}</NavLink>
+              <Link key={n.to} to={destination(n.to)} aria-current={active(n.to) ? 'page' : undefined}><n.icon size={18} aria-hidden="true" /><span>{n.label}</span></Link>
             ))}
           </nav>
           <div className="ogt-header-actions">
@@ -86,7 +89,7 @@ export function SiteHeader() {
         </div>
         {open && (
           <nav id="ogt-drawer" className="ogt-drawer" aria-label="Main, mobile">
-            {[...NAV, ...MORE].map((n) => (
+            {[...MORE, { to: '/trip', label: 'Flights & stays' }, { to: '/swipe', label: 'Swipe ideas' }].map((n) => (
               <Link key={n.to} to={n.to}>{n.label}</Link>
             ))}
             {user
