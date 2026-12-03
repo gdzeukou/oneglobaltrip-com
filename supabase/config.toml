@@ -78,6 +78,11 @@ max_frequency = "5s"
 [functions.square-create-payment]
 verify_jwt = true
 
+# Service-role function listing every account. It also checks is_admin() itself,
+# because the public anon key passes verify_jwt.
+[functions.admin-users]
+verify_jwt = true
+
 [functions.square-webhook]
 verify_jwt = false
 
@@ -115,4 +120,21 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.ai-chat]
+verify_jwt = false
+
+[functions.agent-search-flights]
+verify_jwt = false
+
+[functions.agent-list-airports]
+verify_jwt = false
+
+[functions.ogt-hotel-search]
+verify_jwt = false
+
+[functions.ogt-activities-search]
+verify_jwt = false
+
+# Public travel search: flights and stays through Duffel, activities through
+# Viator. The provider keys stay in Supabase secrets.
+[functions.ogt-search]
 verify_jwt = false

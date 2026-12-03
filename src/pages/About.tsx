@@ -1,136 +1,102 @@
 import React from 'react';
-import Navigation from '@/components/Navigation';
-import Footer from '@/components/Footer';
-import PageHeader from '@/components/common/PageHeader';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { Users, Award, Globe, HeartHandshake } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { SitePage } from '@/components/site/SiteShell';
+import TravelDeck from '@/components/site/TravelDeck';
+import { HotLink } from '@/components/site/fx';
+import { SCOUTPASS, VISA_SERVICES } from '@/data/visaCatalog';
 
-const About = () => {
+export default function About() {
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-      
-      <PageHeader
-        title="About One Global Trip"
-        subtitle="Your trusted partner in making travel dreams come true"
-        description="Since our founding, we've been dedicated to providing exceptional visa services and unforgettable travel experiences to thousands of satisfied customers worldwide."
-        backgroundGradient="bg-gradient-to-br from-primary/10 via-background to-accent/10"
-      />
-
-      {/* Mission & Vision */}
-      <section className="py-16 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <h2 className="text-3xl font-bold mb-6 text-foreground">Our Mission</h2>
-              <p className="text-lg text-muted-foreground mb-6">
-                To simplify global travel by providing expert visa services and personalized travel solutions that turn your travel dreams into reality.
-              </p>
-              <p className="text-muted-foreground">
-                We believe that everyone deserves to explore the world without the stress of complex visa processes. That's why we've made it our mission to handle the paperwork while you focus on planning your adventure.
-              </p>
-            </div>
-            <div className="relative">
-              <img 
-                src="https://images.unsplash.com/photo-1488646953014-85cb44e25828?auto=format&fit=crop&w=800&q=80"
-                alt="Team collaboration and global travel planning"
-                className="rounded-lg shadow-lg w-full h-[400px] object-cover"
-              />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Stats */}
-      <section className="py-16">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-8">
-            {[
-              { icon: Users, number: '10,000+', label: 'Happy Customers' },
-              { icon: Award, number: '99%', label: 'Success Rate' },
-              { icon: Globe, number: '50+', label: 'Countries Served' },
-              { icon: HeartHandshake, number: '24/7', label: 'Support Available' }
-            ].map((stat, index) => (
-              <Card key={index} className="text-center p-6 hover:shadow-lg transition-shadow">
-                <CardContent className="pt-4">
-                  <stat.icon className="h-12 w-12 mx-auto mb-4 text-primary" />
-                  <div className="text-3xl font-bold text-foreground mb-2">{stat.number}</div>
-                  <div className="text-muted-foreground">{stat.label}</div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* Team */}
-      <section className="py-16 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold mb-4 text-foreground">Meet Our Expert Team</h2>
-          <p className="text-xl text-muted-foreground mb-12 max-w-3xl mx-auto">
-            Our dedicated professionals bring years of experience in visa services and travel planning to help you every step of the way.
+    <SitePage title="About" tone="night">
+      <section className="ogt-hero ogt-night">
+        <div className="ogt-night-sky" aria-hidden="true" />
+        <div className="ogt-wrap">
+          <p className="ogt-eyebrow">About One Global Trip</p>
+          <h1 className="ogt-h1" style={{ maxWidth: '58rem' }}>Where you were born should not decide <em>how far you can go.</em></h1>
+          <p className="ogt-lede" style={{ marginTop: '1.5rem', maxWidth: '44rem' }}>
+            One Global Trip is a mobility company. We clear the border, then we book the trip: the visa, the
+            appointment, the flight, the stay and the car, for any passport and any destination.
           </p>
-          
-          <div className="grid md:grid-cols-3 gap-8">
-            {[
-              {
-                name: 'Sarah Johnson',
-                role: 'Visa Services Director',
-                image: 'https://images.unsplash.com/photo-1494790108755-2616b612b47c?auto=format&fit=crop&w=300&q=80',
-                description: '10+ years in immigration law and visa processing'
-              },
-              {
-                name: 'Michael Chen',
-                role: 'Travel Experience Manager',
-                image: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?auto=format&fit=crop&w=300&q=80',
-                description: 'Expert in creating personalized travel experiences'
-              },
-              {
-                name: 'Emily Rodriguez',
-                role: 'Customer Success Lead',
-                image: 'https://images.unsplash.com/photo-1438761681033-6461ffad8d80?auto=format&fit=crop&w=300&q=80',
-                description: 'Dedicated to ensuring every customer journey is perfect'
-              }
-            ].map((member, index) => (
-              <Card key={index} className="overflow-hidden hover:shadow-lg transition-shadow">
-                <CardContent className="p-6">
-                  <img 
-                    src={member.image} 
-                    alt={member.name}
-                    className="w-24 h-24 rounded-full mx-auto mb-4 object-cover"
-                  />
-                  <h3 className="text-xl font-semibold mb-2 text-foreground">{member.name}</h3>
-                  <p className="text-primary font-medium mb-3">{member.role}</p>
-                  <p className="text-muted-foreground text-sm">{member.description}</p>
-                </CardContent>
-              </Card>
-            ))}
+        </div>
+      </section>
+
+      <section className="ogt-section">
+        <div className="ogt-wrap ogt-split">
+          <div data-reveal>
+            <p className="ogt-eyebrow">Why we exist</p>
+            <h2 className="ogt-h2">A trip is one thing. It is sold in six pieces.</h2>
+          </div>
+          <div data-reveal>
+            <p style={{ margin: 0, fontSize: '1.15rem' }}>
+              You plan in one place, book flights in another and beds in a third. Then the visa stops everything, on a
+              government site that has no slots for months. For a lot of passports, that last step is the whole trip.
+            </p>
+            <p style={{ margin: '1.1rem 0 0' }} className="ogt-muted">
+              We put it back together. You describe the trip in your own words, add what you want to book, and a person
+              confirms the live prices and the paperwork before you pay. One trip, one total.
+            </p>
           </div>
         </div>
       </section>
 
-      {/* CTA */}
-      <section className="py-16">
-        <div className="max-w-4xl mx-auto px-4 text-center">
-          <h2 className="text-3xl font-bold mb-6 text-foreground">Ready to Start Your Journey?</h2>
-          <p className="text-xl text-muted-foreground mb-8">
-            Join thousands of satisfied travelers who trusted us with their visa needs and travel dreams.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-4 justify-center">
-            <Button size="lg" className="bg-primary hover:bg-primary/90">
-              Get Started Today
-            </Button>
-            <Button size="lg" variant="outline">
-              View Our Services
-            </Button>
+      <section className="ogt-section ogt-band-sheet">
+        <div className="ogt-wrap">
+          <p className="ogt-eyebrow" data-reveal>What we do</p>
+          <h2 className="ogt-h2" style={{ maxWidth: '40rem' }} data-reveal>Eight doors, one trip.</h2>
+          <div style={{ marginTop: '2.25rem' }}><TravelDeck /></div>
+          <ul className="ogt-figures" style={{ marginTop: '3.5rem' }} data-reveal data-reveal-group>
+            <li><b>{VISA_SERVICES.length}</b><span>visas we file, short stay and long stay</span></li>
+            <li><b>29</b><span>Schengen countries on one visa</span></li>
+            <li><b>{SCOUTPASS.price}</b><span>for the appointment hunt, {SCOUTPASS.unit}</span></li>
+            <li><b>100%</b><span>of the hunt refunded if we find no slot</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <section className="ogt-section ogt-band-ink">
+        <div className="ogt-wrap">
+          <p className="ogt-eyebrow" data-reveal>How we work</p>
+          <h2 className="ogt-h2" style={{ maxWidth: '40rem' }} data-reveal>Four rules we do not bend.</h2>
+          <ol className="ogt-steps ogt-steps-4" style={{ marginTop: '2.5rem' }} data-reveal data-reveal-group>
+            <li><h3 className="ogt-h3">Every fee shown</h3><p className="ogt-muted">You see what goes to the consulate, to the visa center and to us, before you send anything.</p></li>
+            <li><h3 className="ogt-h3">No promised visa</h3><p className="ogt-muted">The consulate decides. We promise the work: a complete file and the appointment.</p></li>
+            <li><h3 className="ogt-h3">Pay after the quote</h3><p className="ogt-muted">Asking is free. You pay once the visa, the documents and the price are confirmed.</p></li>
+            <li><h3 className="ogt-h3">Refund if we fail</h3><p className="ogt-muted">If we cannot secure an appointment, the hunt is refunded in full.</p></li>
+          </ol>
+        </div>
+      </section>
+
+      <section className="ogt-section">
+        <div className="ogt-wrap ogt-split">
+          <div data-reveal>
+            <p className="ogt-eyebrow">ScoutPass</p>
+            <h2 className="ogt-h2">The appointment hunt has its own name.</h2>
+          </div>
+          <div data-reveal>
+            <p style={{ margin: 0 }}>
+              ScoutPass is our product for one problem: visa center calendars that are always full. We watch{' '}
+              {SCOUTPASS.centers.join(', ')} and secure the slot. It is one door of One Global Trip, not the whole house.
+            </p>
+            <p style={{ margin: '1.5rem 0 0' }}><Link to="/scoutpass" className="ogt-btn ogt-btn-shine">How the hunt works</Link></p>
+            <p className="ogt-note" style={{ marginTop: '2rem' }}>
+              One Global Trip LLC is a private company based in Houston, Texas. We are not a government agency and we do
+              not decide visas.
+            </p>
           </div>
         </div>
       </section>
 
-      <Footer />
-    </div>
+      <section className="ogt-night ogt-finale">
+        <div className="ogt-night-sky" aria-hidden="true" />
+        <div className="ogt-wrap" data-reveal>
+          <p className="ogt-eyebrow">Your turn</p>
+          <h2 className="ogt-h1">Tell us where. <em>We clear the way.</em></h2>
+          <div className="ogt-finale-actions">
+            <HotLink to="/start" className="ogt-btn-big">Start my visa</HotLink>
+            <Link to="/startmytrip" className="ogt-btn ogt-btn-glass ogt-btn-big">Start my trip</Link>
+          </div>
+        </div>
+      </section>
+    </SitePage>
   );
-};
-
-export default About;
+}

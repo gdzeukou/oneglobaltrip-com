@@ -1,250 +1,110 @@
-import React, { useState } from 'react';
-import Navigation from '@/components/Navigation';
-import Footer from '@/components/Footer';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
-import { PlaneTakeoff, Sparkles, Users, MapPin, Heart, MessageCircle } from 'lucide-react';
-import StartTripModal from '@/components/trip-planning/StartTripModal';
-import { useAuth } from '@/contexts/AuthContext';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Trash2 } from 'lucide-react';
+import { SitePage } from '@/components/site/SiteShell';
+import AiPlanner from '@/components/ogt/AiPlanner';
+import MessageForm from '@/components/site/MessageForm';
+import TravelDeck from '@/components/site/TravelDeck';
+import { clearTrip, loadTrip, removeFromTrip, type TripItem } from '@/data/travelCatalog';
 
-const StartMyTrip = () => {
-  const { user } = useAuth();
-  const [modalOpen, setModalOpen] = useState(false);
+export default function StartMyTrip() {
+  const [trip, setTrip] = useState<TripItem[]>([]);
+  const sync = useCallback(() => setTrip(loadTrip()), []);
 
-  const features = [
-    {
-      icon: Sparkles,
-      title: "AI-Powered Planning",
-      description: "Your personal travel agent creates custom itineraries based on your preferences"
-    },
-    {
-      icon: MapPin,
-      title: "Expert Destination Knowledge",
-      description: "Get insider tips and hidden gems from our comprehensive travel database"
-    },
-    {
-      icon: Users,
-      title: "Personalized Experience",
-      description: "Every recommendation is tailored to your travel style and interests"
-    },
-    {
-      icon: Heart,
-      title: "24/7 Support",
-      description: "Your AI agent is always available to help with questions and adjustments"
-    }
-  ];
+  useEffect(() => {
+    sync();
+    window.addEventListener('ogt-trip-changed', sync);
+    return () => window.removeEventListener('ogt-trip-changed', sync);
+  }, [sync]);
 
-  const testimonials = [
-    {
-      name: "Sarah M.",
-      location: "New York",
-      text: "The AI agent created the perfect 2-week Europe itinerary for us. Every detail was spot-on!",
-      rating: 5
-    },
-    {
-      name: "James L.",
-      location: "California", 
-      text: "Amazing experience! The personalized recommendations saved us hours of research.",
-      rating: 5
-    },
-    {
-      name: "Emily R.",
-      location: "Texas",
-      text: "Our AI travel agent felt like having a personal concierge. Highly recommended!",
-      rating: 5
-    }
-  ];
+  const total = trip.reduce((s, t) => s + t.price, 0);
+  const context = trip.length
+    ? ['Trip items (estimates):', ...trip.map((t) => `- ${t.kind}: ${t.title}, $${t.price.toLocaleString()}`), `Estimate total: $${total.toLocaleString()}`]
+    : [];
 
   return (
-    <div className="min-h-screen bg-background">
-      <Navigation />
-      
-      <div className="pt-20">
-        {/* Hero Section */}
-        <section className="py-16 bg-gradient-to-br from-blue-50 via-white to-purple-50">
-          <div className="max-w-6xl mx-auto px-4 text-center">
-            <div className="max-w-3xl mx-auto mb-12">
-              <div className="flex items-center justify-center mb-6">
-                <div className="bg-gradient-to-r from-blue-600 to-purple-600 p-4 rounded-full">
-                  <PlaneTakeoff className="h-12 w-12 text-white" />
-                </div>
-              </div>
-              
-              <h1 className="text-5xl md:text-6xl font-bold text-gray-900 mb-6">
-                Let's Plan Your 
-                <span className="bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent"> Dream Trip</span>
-              </h1>
-              
-              <p className="text-xl text-gray-600 mb-8 leading-relaxed">
-                Meet your personal AI Travel Agent who will create a customized travel experience 
-                tailored exactly to your preferences, budget, and dreams.
-              </p>
+    <SitePage title="Start my trip" tone="night">
+      <section className="ogt-night ogt-book-hero">
+        <div className="ogt-night-sky" aria-hidden="true" />
+        <div className="ogt-wrap">
+          <p className="ogt-eyebrow">Start my trip</p>
+          <h1 className="ogt-h1" style={{ maxWidth: '50rem' }}>Tell us the trip. <em>A person locks it in.</em></h1>
+          <p className="ogt-lede" style={{ marginTop: '1.25rem' }}>
+            Draft it in one sentence or build it piece by piece. Send it, and we come back with live prices, the visa
+            you need if there is one, and a total. You pay after that.
+          </p>
+          <ol className="ogt-stepline">
+            <li>Draft or build</li>
+            <li>Send it to us</li>
+            <li>We confirm prices</li>
+            <li>You pay and go</li>
+          </ol>
+        </div>
+      </section>
 
-              <div className="flex flex-col sm:flex-row gap-4 justify-center items-center mb-8">
-                <Button 
-                  size="lg"
-                  onClick={() => setModalOpen(true)}
-                  className="bg-gradient-to-r from-blue-600 to-purple-600 hover:from-blue-700 hover:to-purple-700 text-white px-8 py-4 text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-                >
-                  <Sparkles className="h-6 w-6 mr-3" />
-                  {user ? 'Start Planning My Trip' : 'Get Started - Free Account'}
-                </Button>
-                
-                {!user && (
-                  <div className="flex items-center text-green-600 font-semibold">
-                    <div className="w-3 h-3 bg-green-500 rounded-full mr-2"></div>
-                    <span>Free Account • No Credit Card Required</span>
-                  </div>
+      <section className="ogt-section">
+        <div className="ogt-wrap ogt-split">
+          <div style={{ display: 'grid', gap: '1.5rem' }}>
+            <AiPlanner onAdded={sync} />
+
+            <div className="ogt-panel">
+              <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: '1rem' }}>
+                <h2 className="ogt-h3">In your trip</h2>
+                {trip.length > 0 && (
+                  <button type="button" className="ogt-link" style={{ background: 'none', border: 0, cursor: 'pointer' }} onClick={() => { clearTrip(); sync(); }}>Clear</button>
                 )}
               </div>
-
-              <div className="flex items-center justify-center space-x-1">
-                {[...Array(5)].map((_, i) => (
-                  <div key={i} className="w-5 h-5 text-yellow-400 fill-current">⭐</div>
-                ))}
-                <span className="ml-2 text-gray-600 font-medium">Trusted by 10,000+ travelers</span>
-              </div>
+              {trip.length === 0 ? (
+                <p className="ogt-muted" style={{ margin: '0.6rem 0 0' }}>
+                  Nothing yet. Draft above, or add a <Link to="/flights" className="ogt-link">flight</Link>, a{' '}
+                  <Link to="/stays" className="ogt-link">stay</Link> or a <Link to="/packages" className="ogt-link">package</Link>.
+                  You can also send the form with only a message.
+                </p>
+              ) : (
+                <>
+                  <ul className="ogt-rows" style={{ marginTop: '0.5rem' }}>
+                    {trip.map((t) => (
+                      <li key={t.id} className="ogt-row" style={{ alignItems: 'center' }}>
+                        <span className="ogt-row-name">{t.title}</span>
+                        <span className="ogt-row-meta">{t.kind} · estimate</span>
+                        <span className="ogt-row-price">
+                          ${t.price.toLocaleString()}
+                          <button type="button" className="ogt-icon-btn" aria-label={`Remove ${t.title}`} onClick={() => { removeFromTrip(t.id); sync(); }}><Trash2 size={16} /></button>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                  <p style={{ margin: '1.1rem 0 0', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
+                    <span className="ogt-muted">Estimate total</span><span className="ogt-price">${total.toLocaleString()}</span>
+                  </p>
+                </>
+              )}
             </div>
           </div>
-        </section>
 
-        {/* Features Section */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                Why Choose Our AI Travel Agent?
-              </h2>
-              <p className="text-xl text-gray-600 max-w-2xl mx-auto">
-                Experience the future of travel planning with personalized AI assistance
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8">
-              {features.map((feature, index) => {
-                const Icon = feature.icon;
-                return (
-                  <Card key={index} className="text-center hover:shadow-lg transition-shadow duration-300">
-                    <CardContent className="p-6">
-                      <div className="bg-gradient-to-r from-blue-500 to-purple-500 p-3 rounded-full w-16 h-16 mx-auto mb-4 flex items-center justify-center">
-                        <Icon className="h-8 w-8 text-white" />
-                      </div>
-                      <h3 className="text-xl font-semibold text-gray-900 mb-3">{feature.title}</h3>
-                      <p className="text-gray-600">{feature.description}</p>
-                    </CardContent>
-                  </Card>
-                );
-              })}
-            </div>
+          <div className="ogt-sticky-col">
+            <MessageForm
+              formType="trip-request"
+              heading={trip.length ? `Send this trip, ${trip.length} item${trip.length === 1 ? '' : 's'}` : 'Send us the trip'}
+              submitLabel="Lock in my trip"
+              context={context}
+              destination={trip[0]?.title}
+              value={total || undefined}
+              tripFields
+              messageRequired={trip.length === 0}
+              messageLabel={trip.length ? 'Anything to add or change' : 'The trip, in your own words'}
+              messagePlaceholder="Dates that can move, who is traveling, a budget, a passport that needs a visa…"
+            />
           </div>
-        </section>
+        </div>
+      </section>
 
-        {/* How It Works */}
-        <section className="py-16 bg-gradient-to-br from-gray-50 to-blue-50">
-          <div className="max-w-6xl mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                How It Works
-              </h2>
-              <p className="text-xl text-gray-600">
-                Get your personalized travel plan in just a few simple steps
-              </p>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              <div className="text-center">
-                <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full w-16 h-16 mx-auto mb-6 flex items-center justify-center text-2xl font-bold">
-                  1
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">Share Your Dreams</h3>
-                <p className="text-gray-600">Tell us about your ideal trip through our interactive questionnaire</p>
-              </div>
-
-              <div className="text-center">
-                <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full w-16 h-16 mx-auto mb-6 flex items-center justify-center text-2xl font-bold">
-                  2
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">AI Creates Your Plan</h3>
-                <p className="text-gray-600">Your personal AI agent analyzes your preferences and creates custom recommendations</p>
-              </div>
-
-              <div className="text-center">
-                <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white rounded-full w-16 h-16 mx-auto mb-6 flex items-center justify-center text-2xl font-bold">
-                  3
-                </div>
-                <h3 className="text-xl font-semibold text-gray-900 mb-3">Refine & Book</h3>
-                <p className="text-gray-600">Chat with your AI agent to perfect your itinerary and get booking assistance</p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Testimonials */}
-        <section className="py-16 bg-white">
-          <div className="max-w-6xl mx-auto px-4">
-            <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-4">
-                What Our Travelers Say
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-3 gap-8">
-              {testimonials.map((testimonial, index) => (
-                <Card key={index} className="hover:shadow-lg transition-shadow duration-300">
-                  <CardContent className="p-6">
-                    <div className="flex items-center mb-4">
-                      {[...Array(testimonial.rating)].map((_, i) => (
-                        <div key={i} className="w-5 h-5 text-yellow-400 fill-current">⭐</div>
-                      ))}
-                    </div>
-                    <p className="text-gray-600 mb-4 italic">"{testimonial.text}"</p>
-                    <div>
-                      <p className="font-semibold text-gray-900">{testimonial.name}</p>
-                      <p className="text-sm text-gray-500">{testimonial.location}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          </div>
-        </section>
-
-        {/* CTA Section */}
-        <section className="py-16 bg-gradient-to-r from-blue-600 to-purple-600">
-          <div className="max-w-4xl mx-auto px-4 text-center">
-            <h2 className="text-3xl md:text-4xl font-bold text-white mb-6">
-              Ready to Start Your Adventure?
-            </h2>
-            <p className="text-xl text-blue-100 mb-8 max-w-2xl mx-auto">
-              Join thousands of travelers who have discovered their perfect trips with our AI travel agents.
-            </p>
-            
-            <Button 
-              size="lg"
-              onClick={() => setModalOpen(true)}
-              className="bg-white text-blue-600 hover:bg-gray-100 px-8 py-4 text-lg font-bold shadow-lg hover:shadow-xl transition-all duration-300 hover:scale-105"
-            >
-              <MessageCircle className="h-6 w-6 mr-3" />
-              Start My Trip Planning
-            </Button>
-
-            <div className="mt-6 flex items-center justify-center text-blue-100">
-              <div className="w-3 h-3 bg-green-400 rounded-full mr-2"></div>
-              <span>{user ? 'Continue with your account' : 'Free account • Get started in 2 minutes'}</span>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      <Footer />
-
-      {/* Trip Planning Modal */}
-      <StartTripModal 
-        open={modalOpen} 
-        onOpenChange={setModalOpen}
-      />
-    </div>
+      <section className="ogt-section ogt-band-sheet">
+        <div className="ogt-wrap">
+          <h2 className="ogt-h2" data-reveal>Or build it piece by piece</h2>
+          <div style={{ marginTop: '2rem' }}><TravelDeck /></div>
+        </div>
+      </section>
+    </SitePage>
   );
-};
-
-export default StartMyTrip;
+}

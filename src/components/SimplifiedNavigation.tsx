@@ -30,6 +30,8 @@ const SimplifiedNavigation = () => {
   const { preferences } = useAIAgentPreferences();
   const location = useLocation();
 
+  const isGlobePage = location.pathname === '/' || location.pathname === '/home';
+
   const isActive = (path: string) => location.pathname === path;
 
   const getUserDisplayName = () => {
@@ -41,7 +43,10 @@ const SimplifiedNavigation = () => {
   const displayAgentName = getDisplayAgentName(agent?.name, preferences?.aiAgentName);
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-border bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+    <nav className={`sticky top-0 z-50 border-b backdrop-blur ${isGlobePage
+      ? 'dark border-white/10 bg-black/40 text-white backdrop-blur-xl'
+      : 'border-border bg-background/85 supports-[backdrop-filter]:bg-background/70'
+    }`}>
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex h-16 items-center justify-between gap-4">
           {/* Brand */}

@@ -1,0 +1,538 @@
+/*
+ * One Global Trip — the swipe deck.
+ *
+ * A stack of photo cards on the night sky. Right keeps, left passes; the
+ * verdict lands on the card as a passport stamp.
+ */
+
+/* ---------- hero ---------- */
+
+.ogt .ogt-swipe-hero {
+  position: relative;
+  padding: clamp(1.25rem, 3vw, 3rem) 0 clamp(2.5rem, 5vw, 4.5rem);
+  overflow: hidden;
+}
+
+.ogt .ogt-swipe-grid {
+  position: relative;
+  display: grid;
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.ogt .ogt-swipe-copy .ogt-h1 {
+  font-size: clamp(2.1rem, 9vw, 4.6rem);
+}
+
+.ogt .ogt-swipe-copy .ogt-h1 em {
+  font-style: normal;
+  color: var(--amber);
+}
+
+.ogt .ogt-swipe-copy .ogt-lede {
+  margin-top: 1rem;
+  max-width: 30rem;
+}
+
+.ogt .ogt-swipe-next {
+  display: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  margin-top: 2rem;
+}
+
+.ogt .ogt-swipe-count {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.ogt .ogt-swipe-steps {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: step;
+  color: var(--on-ink-muted);
+}
+
+.ogt .ogt-swipe-steps li {
+  counter-increment: step;
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+}
+
+.ogt .ogt-swipe-steps li::before {
+  content: '0' counter(step);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  color: var(--amber);
+}
+
+.ogt .ogt-swipe-steps b {
+  color: #fff;
+  font-weight: 750;
+  margin-right: 0.3rem;
+}
+
+.ogt .ogt-swipe-stage {
+  width: 100%;
+  max-width: 25rem;
+  margin-inline: auto;
+}
+
+@media (max-width: 899px) {
+  .ogt .ogt-swipe-copy .ogt-eyebrow {
+    margin-bottom: 0.6rem;
+  }
+  .ogt .ogt-swipe-copy .ogt-lede {
+    display: none;
+  }
+}
+
+@media (min-width: 900px) {
+  .ogt .ogt-swipe-grid {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 25rem);
+    gap: clamp(2rem, 6vw, 5rem);
+  }
+  .ogt .ogt-swipe-next {
+    display: flex;
+  }
+  .ogt .ogt-swipe-stage {
+    margin-inline: 0;
+  }
+}
+
+/* ---------- tabs ---------- */
+
+.ogt .ogt-swipe-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, auto);
+  gap: 0.25rem;
+  padding: 0.25rem;
+  margin-bottom: 1rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.ogt .ogt-swipe-tabs button {
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--on-ink-muted);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 650;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.ogt .ogt-swipe-tabs button:hover {
+  color: #fff;
+}
+
+.ogt .ogt-swipe-tabs button[aria-selected='true'] {
+  background: #fff;
+  color: var(--ink-deep);
+}
+
+/* ---------- deck ---------- */
+
+.ogt .ogt-sdeck {
+  outline: none;
+}
+
+.ogt .ogt-sdeck:focus-visible .ogt-sdeck-slot[data-top] {
+  outline: 3px solid var(--amber);
+  outline-offset: 4px;
+}
+
+.ogt .ogt-sdeck-stack {
+  position: relative;
+  height: clamp(21rem, 56svh, 31rem);
+  margin-bottom: 1.5rem;
+}
+
+.ogt .ogt-sdeck-slot {
+  position: absolute;
+  inset: 0;
+  border-radius: 1.4rem;
+  transform-origin: 50% 110%;
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.24s;
+  will-change: transform;
+}
+
+.ogt .ogt-sdeck-slot[data-top] {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.ogt .ogt-sdeck-slot[data-dragging] {
+  cursor: grabbing;
+  transition: none;
+}
+
+.ogt .ogt-sdeck-verdict {
+  position: absolute;
+  top: 1.5rem;
+  padding: 0.3rem 0.9rem;
+  border: 4px solid;
+  border-radius: 0.5rem;
+  font-family: var(--mono);
+  font-size: 1.6rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  pointer-events: none;
+  background: rgba(6, 8, 24, 0.6);
+}
+
+.ogt .ogt-sdeck-verdict[data-side='go'] {
+  left: 1.25rem;
+  color: #5df2b4;
+  transform: rotate(-12deg);
+}
+
+.ogt .ogt-sdeck-verdict[data-side='pass'] {
+  right: 1.25rem;
+  color: #ff8a80;
+  transform: rotate(12deg);
+}
+
+/* ---------- card ---------- */
+
+.ogt .ogt-swipe-card {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  height: 100%;
+  margin: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  color: #fff;
+  background:
+    radial-gradient(120% 80% at 80% 0%, color-mix(in srgb, var(--card, var(--ink)) 85%, #fff) 0%, transparent 60%),
+    linear-gradient(160deg, var(--card, var(--ink)) 0%, var(--ink-deep) 85%);
+  box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.ogt .ogt-swipe-card > img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+
+.ogt .ogt-swipe-card-body {
+  position: relative;
+  width: 100%;
+  padding: 5rem 1.4rem 1.4rem;
+  background: linear-gradient(180deg, transparent 0%, rgba(6, 8, 24, 0.72) 42%, rgba(6, 8, 24, 0.94) 100%);
+}
+
+.ogt .ogt-swipe-card-tag {
+  margin: 0 0 0.4rem;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--amber);
+}
+
+.ogt .ogt-swipe-card h3,
+.ogt .ogt-sdeck-gate h3 {
+  margin: 0;
+  font-size: clamp(1.7rem, 6vw, 2.2rem);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #fff;
+  text-wrap: balance;
+}
+
+.ogt .ogt-swipe-card-line {
+  margin: 0.5rem 0 0;
+  color: rgba(255, 255, 255, 0.88);
+  line-height: 1.4;
+}
+
+.ogt .ogt-swipe-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.9rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ogt .ogt-swipe-card-meta li {
+  padding: 0.25rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.ogt .ogt-person-card blockquote {
+  margin: 0.8rem 0 0;
+  padding: 0.8rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 255, 255, 0.12);
+  font-size: 1.05rem;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.ogt .ogt-person-card blockquote span {
+  display: block;
+  margin-bottom: 0.3rem;
+  font-size: 0.8rem;
+  color: var(--on-ink-muted);
+}
+
+/* ---------- empty and locked states ---------- */
+
+.ogt .ogt-sdeck-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 1.6rem 1.4rem;
+  border-radius: 1.4rem;
+  border: 1px dashed rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--on-ink-muted);
+}
+
+.ogt .ogt-sdeck-empty p {
+  margin: 0.6rem 0 0;
+  line-height: 1.45;
+}
+
+.ogt .ogt-sdeck-empty .ogt-swipe-card-tag {
+  margin: 0 0 0.4rem;
+}
+
+.ogt .ogt-sdeck-gate-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.ogt .ogt-sdeck-gate-actions:empty {
+  display: none;
+}
+
+/* ---------- actions ---------- */
+
+.ogt .ogt-sdeck-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.25rem;
+}
+
+.ogt .ogt-sdeck-btn {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  cursor: pointer;
+  transition: transform 0.15s cubic-bezier(0.2, 0.8, 0.2, 1), background 0.15s, border-color 0.15s;
+}
+
+.ogt .ogt-sdeck-btn:hover:not(:disabled) {
+  transform: scale(1.08);
+}
+
+.ogt .ogt-sdeck-btn:active:not(:disabled) {
+  transform: scale(0.94);
+}
+
+.ogt .ogt-sdeck-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.ogt .ogt-sdeck-btn[data-kind='pass'] {
+  color: #ff8a80;
+  border-color: rgba(255, 138, 128, 0.6);
+}
+
+.ogt .ogt-sdeck-btn[data-kind='like'] {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-color: var(--amber);
+  background: var(--amber);
+  color: var(--ink-deep);
+  box-shadow: 0 10px 30px -10px rgba(255, 201, 60, 0.7);
+}
+
+.ogt .ogt-sdeck-btn[data-kind='like'] svg {
+  fill: currentColor;
+}
+
+.ogt .ogt-sdeck-btn[data-kind='undo'] {
+  width: 2.75rem;
+  height: 2.75rem;
+  color: var(--on-ink-muted);
+}
+
+.ogt .ogt-sdeck-hint {
+  margin: 0.9rem 0 0;
+  text-align: center;
+  font-family: var(--mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--on-ink-muted);
+  opacity: 0.8;
+}
+
+.ogt .ogt-sdeck-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+  color: var(--on-ink-muted);
+  font-size: 0.9rem;
+}
+
+.ogt .ogt-sdeck-filters:empty {
+  display: none;
+}
+
+.ogt .ogt-sdeck-filters label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ogt .ogt-sdeck-filters select {
+  min-height: 2.5rem;
+  padding: 0 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  background: var(--night-2);
+  color: #fff;
+  font: inherit;
+}
+
+.ogt .ogt-sdeck-match {
+  margin: 0 0 0.75rem;
+  padding: 0.7rem 1rem;
+  border-radius: 0.9rem;
+  background: rgba(255, 201, 60, 0.14);
+  border: 1px solid rgba(255, 201, 60, 0.5);
+  color: #fff;
+}
+
+.ogt .ogt-sdeck-match a {
+  color: var(--amber);
+  font-weight: 700;
+}
+
+/* ---------- picks ---------- */
+
+.ogt .ogt-picks {
+  display: grid;
+  gap: 2rem;
+  margin-top: 2.25rem;
+}
+
+@media (min-width: 760px) {
+  .ogt .ogt-picks {
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}
+
+.ogt .ogt-picks ul {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--line);
+}
+
+.ogt .ogt-picks li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.ogt .ogt-picks li a {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 0.8rem 0;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.ogt .ogt-picks li a:hover .ogt-pick-name {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+.ogt .ogt-pick-name {
+  font-weight: 700;
+}
+
+.ogt .ogt-pick-meta {
+  font-size: 0.875rem;
+  color: var(--muted);
+}
+
+.ogt .ogt-picks li button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.ogt .ogt-picks li button:hover {
+  background: var(--paper);
+  color: var(--red);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ogt .ogt-sdeck-slot,
+  .ogt .ogt-sdeck-btn {
+    transition: none;
+  }
+}
+
+@media (max-width: 899px) {
+  .ogt .ogt-sdeck-stack {
+    height: clamp(19rem, 50svh, 31rem);
+  }
+}
