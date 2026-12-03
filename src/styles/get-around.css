@@ -63,3 +63,20 @@
   .around-options a { padding: 1rem; }
   .around-grid { gap: .75rem; }
 }
+
+.around { background: #f5f4ef; min-height: 63vh; }
+.around-heading { margin-bottom: 2rem; }
+.around h1 { font-size: clamp(3rem, 8vw, 7rem); }
+.around-options { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 0 0 1.5rem; }
+.around-options a, .around-options button {
+  display: grid; grid-template-columns: 1fr auto; text-align: left; gap: .45rem;
+  background: #fff; color: #24362b; border: 1px solid #d8dfd6; border-radius: 1.1rem; padding: 1.4rem;
+}
+.around-options :first-child { min-width: 0; }
+.around-options button:first-child { background: #234c37; color: white; border-color: #234c37; }
+.around-options a:nth-child(n) { background: #fff; color: #24362b; }
+.around-options small { color: inherit; }
+.around-options span { font-size: clamp(1rem, 2.6vw, 1.55rem); }
+.around-options a:hover, .around-options button:hover { box-shadow: inset 0 0 0 1px currentColor; }
+.around-shortcuts { display: flex; flex-wrap: wrap; gap: .75rem 1.7rem; margin-top: 1.5rem; font-weight: 650; }
+.around-grid { margin-top: 1.5rem; }
