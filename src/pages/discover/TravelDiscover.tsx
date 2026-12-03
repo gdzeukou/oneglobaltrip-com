@@ -10,6 +10,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 
 import { Textarea } from '@/components/ui/textarea';
+import { cityHref } from '@/lib/cityRoutes';
 import { rememberAfterAuth } from '@/utils/afterAuth';
 import { SocialOnboarding, intentions, prompts, type Answers, type ProfileSubmission } from './SocialOnboarding';
 import { TravelTripPlans } from './TravelTripPlans';
@@ -90,6 +91,7 @@ export function SavedTravelEvents() {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
+                      <Link className="ogt-link" to={cityHref(event.city, event.venue)}>Get there</Link>
                       {share_presence && <Button variant="outline" disabled={edit.isPending} onClick={() => edit.mutate({ eventId: event_id, keepPrivate: true })}>Make private</Button>}
                       <Button variant="ghost" disabled={edit.isPending} onClick={() => edit.mutate({ eventId: event_id })} aria-label={'Remove ' + event.title}>Remove</Button>
                     </div>
@@ -106,6 +108,9 @@ export function SavedTravelEvents() {
 function MatchChat({ city, userId, person }: { city: string; userId: string; person: Person }) {
   const client = useQueryClient();
   const [draft, setDraft] = useState('');
+  const [meeting, setMeeting] = useState(false);
+  const [placeDraft, setPlaceDraft] = useState('');
+  const body = (meeting ? placeDraft : draft).trim();
   const queryKey = ['travel-messages', city, userId, person.user_id];
   const messages = useQuery({
     queryKey,
@@ -128,7 +133,9 @@ function MatchChat({ city, userId, person }: { city: string; userId: string; per
       if (error) throw error;
     },
     onSuccess: () => {
-      setDraft('');
+      if (meeting) setPlaceDraft('');
+      else setDraft('');
+      setMeeting(false);
       void client.invalidateQueries({ queryKey });
     },
   });
@@ -139,14 +146,24 @@ function MatchChat({ city, userId, person }: { city: string; userId: string; per
       {messages.isLoading && <p role="status">Loading conversation…</p>}
       {messages.isError && <p role="alert">The conversation could not load.</p>}
       <ul className="max-h-72 space-y-2 overflow-auto" aria-label="Recent messages">
-        {messages.data?.map((message) => <li key={message.id} className="break-words"><strong>{message.sender_id === userId ? 'You' : person.display_name}</strong> {message.body}</li>)}
+        {messages.data?.map((message) => {
+          const prefix = 'Meeting point: ';
+          const place = message.body.startsWith(prefix) ? message.body.slice(prefix.length).trim() : '';
+          return <li key={message.id} className="break-words">
+            <strong>{message.sender_id === userId ? 'You' : person.display_name}</strong> {message.body}
+            {place && <Link className="ogt-link ml-2" to={cityHref(city, place)}>Get there</Link>}
+          </li>;
+        })}
       </ul>
+      <button type="button" className="ogt-link" disabled={send.isPending} aria-pressed={meeting} onClick={() => setMeeting(!meeting)}>
+        {meeting ? 'Write a message' : 'Suggest a meeting point'}
+      </button>
       <form className="flex gap-2" onSubmit={(event) => {
         event.preventDefault();
-        if (draft.trim() && !send.isPending) send.mutate(draft.trim());
+        if (body && !send.isPending) send.mutate(meeting ? 'Meeting point: ' + body : body);
       }}>
-        <Input aria-label="Message" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={1000} disabled={send.isPending} />
-        <Button type="submit" disabled={send.isPending || !draft.trim()}>Send</Button>
+        <Input aria-label={meeting ? 'Meeting place' : 'Message'} placeholder={meeting ? 'Public venue or address' : 'Message'} value={meeting ? placeDraft : draft} onChange={(event) => (meeting ? setPlaceDraft : setDraft)(event.target.value)} maxLength={meeting ? 220 : 1000} disabled={send.isPending} />
+        <Button type="submit" disabled={send.isPending || !body}>{meeting ? 'Send meeting point' : 'Send'}</Button>
       </form>
       {send.isError && <p role="alert">Message could not be sent.</p>}
       <TravelTripPlans userId={userId} match={{ city, peerId: person.user_id }} />
@@ -366,6 +383,7 @@ export default function TravelDiscover() {
                   <h3 className="ogt-h3">{event.title}</h3>
                   <p className="flex gap-2 items-center"><CalendarDays size={17} aria-hidden="true" />{eventDate(event.event_date)} {event.local_time?.slice(0, 5)}</p>
                   <p className="flex gap-2 items-center"><MapPin size={17} aria-hidden="true" />{event.venue}</p>
+                  <Link className="ogt-link" to={cityHref(event.city, event.venue)}>Plan my route</Link>
                   {plan && <p className="ogt-muted">{plan.status === 'going' ? 'Going' : 'Interested'} · {plan.share_presence ? 'Shared with eligible travelers' : 'Private'}</p>}
                   {event.booking_url && <a className="ogt-link" href={event.booking_url} target="_blank" rel="noreferrer">Organizer tickets</a>}
                   {user && <div className="flex flex-wrap gap-2">

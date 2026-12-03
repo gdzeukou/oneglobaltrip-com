@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Check, Plus } from 'lucide-react';
 import { SitePage } from '@/components/site/SiteShell';
+import { cityHref } from '@/lib/cityRoutes';
 import TripBar, { emptyTrip, type TripQuery } from '@/components/site/TripBar';
 import { HotLink } from '@/components/site/fx';
 import { resolvePlace } from '@/lib/places.trip';
@@ -174,6 +175,7 @@ export default function Trip() {
               {day(initial.depart)}{initial.back ? ` to ${day(initial.back)}, ${nights} night${nights === 1 ? '' : 's'}` : ', one way'} · {initial.pax} traveler{initial.pax === 1 ? '' : 's'}
             </p>
           )}
+          {toName && <Link className="ogt-btn ogt-btn-glass mt-4" to={cityHref(toName)}>Get around {toName}</Link>}
           <div style={{ marginTop: '1.75rem' }}><TripBar value={bar} onChange={setBar} submitLabel="Update" /></div>
         </div>
       </section>
@@ -238,6 +240,7 @@ export default function Trip() {
                             {s.photo && <img src={s.photo} alt="" loading="lazy" className="ogt-offer-photo" />}
                             <div className="ogt-offer-main">
                               <p className="ogt-offer-name">{s.name}</p>
+                              {(s.address || s.name) && <Link className="ogt-link" to={cityHref(to.name, s.address || s.name || '')}>Plan a route to this stay</Link>}
                               <p className="ogt-offer-leg ogt-muted">{[s.stars ? `${s.stars}-star` : null, s.reviewScore ? `guest score ${s.reviewScore}` : null, s.address].filter(Boolean).join(' · ')}</p>
                             </div>
                             <div className="ogt-offer-price">
