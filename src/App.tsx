@@ -24,6 +24,7 @@ import NotFound from "./pages/NotFound";
 import ErrorPage from "./pages/ErrorPage";
 
 // Load critical pages immediately to fix "pages down" issue
+import GetAround from "./pages/site/GetAround";
 import Home from "./pages/site/Home";
 import Visas from "./pages/site/Visas";
 import VisaDetail from "./pages/site/VisaDetail";
@@ -97,7 +98,8 @@ function App() {
                   }>
                     <Routes>
                       {/* Public routes - Core MVP */}
-                      <Route path="/" element={<Home />} />
+                      <Route path="/" element={<GetAround />} />
+                      <Route path="/swipe" element={<Home />} />
                       <Route path="/home" element={<Navigate replace to="/" />} />
                       <Route path="/plan" element={<Plan />} />
                       <Route path="/trip" element={<Trip />} />

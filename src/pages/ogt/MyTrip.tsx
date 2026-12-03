@@ -5,6 +5,7 @@ import { SitePage } from '@/components/site/SiteShell';
 import { HotLink } from '@/components/site/fx';
 import { clearTrip, loadTrip, removeFromTrip, type TripItem } from '@/data/travelCatalog';
 
+import { SavedCityRoutes } from '@/components/site/SavedCityRoutes';
 import { SavedTravelEvents } from '@/pages/discover/TravelDiscover';
 
 import { MyTravelTripPlans } from '@/pages/discover/TravelTripPlans';
@@ -28,6 +29,7 @@ export default function MyTrip() {
         </div>
       </section>
 
+      <SavedCityRoutes />
       <MyTravelTripPlans />
       <SavedTravelEvents />
 

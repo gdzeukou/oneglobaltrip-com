@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { supabase } from '@/integrations/supabase/client';
+import { cityHref } from '@/lib/cityRoutes';
 import { useAuth } from '@/contexts/AuthContext';
 
 type TripPlan = {
@@ -141,7 +142,10 @@ export function TravelTripPlans({ userId, match }: { userId: string; match?: Mat
         <Button variant="outline" disabled={reply.isPending} onClick={() => reply.mutate({ id: trip.id, accept: false })}>Decline</Button>
       </div>}
       {(!trip.guest_id || trip.state === 'accepted') &&
-        <EditTrip trip={trip} userId={userId} />}
+        <>
+          <EditTrip trip={trip} userId={userId} />
+          <Link className="ogt-link" to={cityHref(trip.destination)}>Plan local transport</Link>
+        </>}
     </article>)}
   </section>;
 }

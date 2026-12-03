@@ -17,11 +17,11 @@ import { rememberAfterAuth } from '@/utils/afterAuth';
 const PEOPLE = '/discover#meet-travelers';
 
 export const NAV = [
-  { to: '/', label: 'Swipe' },
+  { to: '/', label: 'Get around' },
+  { to: '/swipe', label: 'Swipe' },
   { to: '/discover', label: 'Meet people' },
   { to: '/trips', label: 'My trips' },
-  { to: '/packages', label: 'Trip ideas' },
-  { to: '/startmytrip', label: 'Book a trip' },
+  { to: '/trip', label: 'Flights & stays' },
 ];
 
 /** Booking and visas, shown in the phone menu and the footer. */
@@ -115,7 +115,7 @@ export function SiteFooter() {
           <div>
             <h3>Meet</h3>
             <ul>
-              <li><Link to="/">Swipe</Link></li>
+              <li><Link to="/swipe">Swipe</Link></li>
               <li><Link to="/discover">Meet people</Link></li>
               <li><Link to="/discover#discover-events">Events</Link></li>
               <li><Link to="/trips">My trips</Link></li>
@@ -146,7 +146,8 @@ export function SiteFooter() {
           <div>
             <h3>Plan</h3>
             <ul>
-              <li><Link to="/plan">Route planner</Link></li>
+              <li><Link to="/">Get around town</Link></li>
+              <li><Link to="/plan">Plan a trip</Link></li>
               <li><Link to="/globe">The globe</Link></li>
               <li><Link to="/startmytrip">Start a trip</Link></li>
             </ul>
