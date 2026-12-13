@@ -106,13 +106,18 @@ export default function GetAround() {
           <button>Change city</button>
         </form>
       </header>
+      <section className="mb-6 rounded-3xl bg-[#193f32] px-6 py-8 text-white sm:px-10 sm:py-12">
+        <h2 className="max-w-xl text-4xl font-semibold tracking-tight sm:text-5xl">Where should we go?</h2>
+        <div className="mt-6 flex flex-wrap items-center gap-4">
+          <Link className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-3 font-semibold text-[#193f32]" to={'/discover?city=' + q + '#discover-events'}>Find an event <ArrowUpRight size={18}/></Link>
+          <Link className="rounded-full border border-white/60 px-5 py-3 font-semibold" to={'/discover?city=' + q + '#meet-travelers'}>Meet people in {city}</Link>
+        </div>
+      </section>
       <div className="around-options">
         <button type="button" aria-expanded={plannerOpen || Boolean(stop)} onClick={() => {
           if (stop) setParams({ city });
           else setPlannerOpen(!plannerOpen);
         }}><span>Get directions</span><small>Walk, ride or drive</small><ArrowUpRight/></button>
-        <Link to={'/discover?city=' + q + '#discover-events'}><span>Find an event</span><small>See what’s happening</small><ArrowUpRight/></Link>
-        <Link to={'/discover?city=' + q + '#meet-travelers'}><span>Meet people</span><small>Match and make plans</small><ArrowUpRight/></Link>
         <Link to={'/trip?to=' + q}><span>Flights &amp; stays</span><small>Plan a visit</small><ArrowUpRight/></Link>
       </div>
       {(plannerOpen || stop) && (
